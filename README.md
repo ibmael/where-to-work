@@ -24,7 +24,7 @@ their browser. See [ROADMAP.md](ROADMAP.md) for what is not built.
 
 | What | Source | How sure |
 |---|---|---|
-| 818 companies | Overture Maps, December 2026 (CDLA-Permissive-2.0, Apache-2.0, CC0) | Real, but nobody has checked them. The site says so on every company |
+| 818 companies | Overture Maps, December 2026 (CDLA-Permissive-2.0, Apache-2.0, CC0) | Real, but nobody has checked them one by one |
 | Districts, tower outlines, heights, streets | OpenStreetMap (ODbL) | Mostly right, with gaps |
 | Tower facades and colours | Written for this project | Approximate. The data has no facades |
 | Aerial photos | Esri World Imagery | Real |
