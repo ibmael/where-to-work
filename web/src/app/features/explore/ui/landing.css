@@ -1,0 +1,111 @@
+/* The page is a sheet of paper with a window cut in it. The live map is behind the window. */
+:host {
+  --edge: 0.75rem;
+  overflow: hidden auto;
+  pointer-events: none;
+}
+.window {
+  position: fixed;
+  inset: 4.5rem var(--edge) auto;
+  height: 32dvh;
+  border-radius: 1.75rem;
+  box-shadow: 0 0 0 200vmax var(--color-paper);
+}
+.copy,
+.views {
+  pointer-events: auto;
+}
+.copy {
+  position: relative;
+  min-height: 100%;
+  padding: calc(4.5rem + 32dvh + 1.5rem) 1.25rem 2rem;
+}
+.sector {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.5rem;
+  border-radius: 1.1rem;
+  text-align: start;
+  transition: background 0.25s;
+}
+.sector:hover {
+  background: var(--color-raised);
+}
+.views {
+  position: absolute;
+  top: calc(4.5rem + 32dvh - 3.25rem);
+  inset-inline-start: calc(var(--edge) + 0.5rem);
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 1rem;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-float);
+}
+.view {
+  height: 2.25rem;
+  padding-inline: 0.8rem;
+  border-radius: 0.8rem;
+  font-size: 0.875rem;
+  transition:
+    background 0.25s,
+    color 0.25s;
+}
+.view[aria-pressed='true'] {
+  color: white;
+  background: var(--color-ink);
+}
+
+@media (min-width: 1024px) {
+  :host {
+    --edge: 1.25rem;
+  }
+  .window {
+    inset: var(--edge);
+    inset-inline-start: 46%;
+    height: auto;
+    border-radius: 2.25rem;
+    /* One generous corner, facing the words. */
+    border-start-start-radius: 9rem;
+  }
+  .copy {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    width: 46%;
+    padding: 6rem clamp(1.5rem, 3.5vw, 4rem) 2rem clamp(1.5rem, 3.5vw, 4rem);
+  }
+  .views {
+    position: fixed;
+    top: auto;
+    bottom: calc(var(--edge) + 1rem);
+    inset-inline-start: calc(46% + 1rem);
+  }
+}
+
+/* Opening the map: the words go, and the window grows until there is no paper left. */
+:host(.leaving) {
+  overflow: hidden;
+  animation: hold 1s;
+}
+:host(.leaving) .copy,
+:host(.leaving) .views {
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+:host(.leaving) .window {
+  inset: -2.5rem;
+  height: calc(100dvh + 5rem);
+  border-radius: 2.5rem;
+  transition:
+    inset 0.95s var(--ease-settle),
+    height 0.95s var(--ease-settle),
+    border-radius 0.95s;
+}
+@keyframes hold {
+  to {
+    visibility: visible;
+  }
+}

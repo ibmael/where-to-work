@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/WhereToWork.API/WhereToWork.API.csproj" />
+    <Project Path="src/WhereToWork.Application/WhereToWork.Application.csproj" />
+    <Project Path="src/WhereToWork.Domain/WhereToWork.Domain.csproj" />
+    <Project Path="src/WhereToWork.Infrastructure/WhereToWork.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WhereToWork.Tests/WhereToWork.Tests.csproj" />
+  </Folder>
+</Solution>

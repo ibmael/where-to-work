@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>WhereToWork</title>
+  <rect width="64" height="64" rx="15" fill="#0f1214"/>
+  <path d="M17 9h30a8 8 0 0 1 8 8v11a8 8 0 0 1-8 8h-5L32 46 22 36h-5a8 8 0 0 1-8-8V17a8 8 0 0 1 8-8z" fill="#d6f74c"/>
+  <circle cx="32" cy="53.500" r="5.500" fill="#d6f74c"/>
+</svg>

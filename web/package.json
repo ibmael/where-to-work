@@ -1,0 +1,59 @@
+{
+  "name": "where-to-work-web",
+  "version": "0.0.0",
+  "scripts": {
+    "ng": "ng",
+    "env": "node --env-file-if-exists=.env scripts/write-env.mjs",
+    "prestart": "npm run env",
+    "start": "ng serve --port 4310",
+    "prebuild": "npm run env",
+    "build": "ng build",
+    "site": "npm run build && node --env-file-if-exists=.env scripts/make-site.mjs",
+    "test": "ng test --watch=false",
+    "format": "prettier --write src"
+  },
+  "private": true,
+  "packageManager": "npm@11.21.3",
+  "dependencies": {
+    "@angular/common": "^22.3.0",
+    "@angular/compiler": "^22.3.0",
+    "@angular/core": "^22.3.0",
+    "@angular/forms": "^22.3.0",
+    "@angular/platform-browser": "^22.3.0",
+    "@angular/router": "^22.3.0",
+    "@fontsource-variable/readex-pro": "^6.0.1",
+    "@ng-icons/core": "^36.2.1",
+    "@ng-icons/lucide": "^36.2.1",
+    "mapbox-gl": "^3.37.1",
+    "maplibre-gl": "^6.23.1",
+    "pmtiles": "^4.5.0",
+    "rxjs": "~7.8.0",
+    "three": "^0.188.0",
+    "three-map-terrain": "^3.5.7",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.0",
+    "@angular/cli": "^22.3.0",
+    "@angular/compiler-cli": "^22.3.0",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/three": "^0.188.0",
+    "jsdom": "^31.0.0",
+    "prettier": "^3.8.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~6.0.2",
+    "vitest": "^5.0.0"
+  },
+  "prettier": {
+    "printWidth": 110,
+    "singleQuote": true,
+    "overrides": [
+      {
+        "files": "*.html",
+        "options": {
+          "parser": "angular"
+        }
+      }
+    ]
+  }
+}

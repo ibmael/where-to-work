@@ -1,0 +1,18 @@
+:host {
+  display: block;
+  overflow-y: auto;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 2.75rem;
+  margin-inline: 0.6rem;
+  padding-inline: 0.65rem;
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+.back:hover {
+  color: var(--color-ink);
+}

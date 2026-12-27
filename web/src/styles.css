@@ -1,0 +1,136 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/readex-pro';
+
+@theme {
+  --font-sans: 'Readex Pro Variable', system-ui, sans-serif;
+  --color-paper: #f5f7f4;
+  --color-surface: #ffffff;
+  --color-raised: #edf1ec;
+  --color-line: #dce3dc;
+  --color-ink: #13211b;
+  --color-muted: #56665e;
+  --color-accent: #0b6b4c;
+  --color-route: #1769e0;
+  --shadow-float: 0 1px 2px rgb(19 33 27 / 0.1), 0 10px 30px -8px rgb(19 33 27 / 0.28);
+  --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --dir: 1;
+  }
+  [dir='rtl'] {
+    --dir: -1;
+  }
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+  button,
+  select {
+    cursor: pointer;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line) transparent;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  /* Icons that point somewhere follow the reading direction. */
+  [dir='rtl'] .flip-rtl {
+    transform: scaleX(-1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+  }
+}
+
+/* Map credits stay visible but quiet. */
+.maplibregl-ctrl-attrib,
+.mapboxgl-ctrl-attrib {
+  background: rgb(255 255 255 / 0.75) !important;
+  font: 10px/1.6 var(--font-sans) !important;
+  color: var(--color-muted) !important;
+}
+.maplibregl-ctrl-attrib a,
+.mapboxgl-ctrl-attrib a {
+  color: var(--color-muted) !important;
+}
+
+/* The credits must stay readable wherever the panels are. */
+[dir='rtl'] .maplibregl-ctrl-bottom-right,
+[dir='rtl'] .mapboxgl-ctrl-bottom-right {
+  right: auto;
+  left: 0;
+}
+.maplibregl-ctrl-attrib,
+.mapboxgl-ctrl-attrib {
+  max-width: calc(100vw - 1.5rem);
+}
+@media (max-width: 1023px) {
+  .maplibregl-map .maplibregl-ctrl-bottom-right,
+  .mapboxgl-map .mapboxgl-ctrl-bottom-right {
+    bottom: 5.25rem;
+  }
+}
+.on-landing .maplibregl-ctrl-bottom-right,
+.on-landing .mapboxgl-ctrl-bottom-right {
+  /* Inside the landing page's window, beside its row of views. */
+  max-width: calc(54vw - 22rem);
+  inset: auto 1.75rem 1.5rem auto;
+}
+[dir='rtl'] .on-landing .maplibregl-ctrl-bottom-right,
+[dir='rtl'] .on-landing .mapboxgl-ctrl-bottom-right {
+  inset: auto auto 1.5rem 1.75rem;
+}
+@media (max-width: 1023px) {
+  .on-landing .maplibregl-ctrl-bottom-right,
+  .on-landing .mapboxgl-ctrl-bottom-right {
+    inset: 4.75rem 1rem auto auto;
+    max-width: calc(100vw - 2rem);
+  }
+  [dir='rtl'] .on-landing .maplibregl-ctrl-bottom-right,
+  [dir='rtl'] .on-landing .mapboxgl-ctrl-bottom-right {
+    inset: 4.75rem auto auto 1rem;
+  }
+}
+
+@layer components {
+  /* A name in either language, lined up with the page rather than with its own direction. */
+  .name {
+    unicode-bidi: plaintext;
+    text-align: left;
+  }
+  [dir='rtl'] .name {
+    text-align: right;
+  }
+  .map-button {
+    @apply grid size-11 place-items-center text-lg text-ink transition-colors hover:bg-raised;
+  }
+  .map-button:focus-visible {
+    outline-offset: -3px;
+  }
+  .button {
+    @apply inline-flex h-12 items-center justify-center gap-2 rounded-2xl px-5 font-medium transition-colors;
+  }
+  .button-main {
+    @apply bg-accent text-white hover:bg-[#095a40];
+  }
+  .button-quiet {
+    @apply bg-raised text-ink hover:bg-line;
+  }
+}

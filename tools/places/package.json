@@ -1,0 +1,7 @@
+{
+  "name": "where-to-work-places",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": { "@duckdb/node-api": "2.0.1-r.2" }
+}

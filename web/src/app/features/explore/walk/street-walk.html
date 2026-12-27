@@ -1,0 +1,64 @@
+<div
+  #city
+  class="city"
+  (pointerdown)="grab($event)"
+  (pointermove)="drag($event)"
+  (pointerup)="letGo()"
+  (pointercancel)="letGo()"
+></div>
+<p #sign class="sign" [class.is-ready]="status() === 'ready'" aria-hidden="true">
+  <bdi>{{ i18n.pick(company().name) }}</bdi>
+</p>
+
+<header class="top">
+  <button #exit type="button" class="button button-quiet bg-surface" (click)="closed.emit()">
+    <ng-icon name="lucideX" class="text-lg" aria-hidden="true" />{{ i18n.t().leaveWalk }}
+  </button>
+  @if (status() === 'ready') {
+    <button type="button" class="button button-quiet bg-surface" (click)="scene?.goHome()">
+      <ng-icon name="lucideMapPin" class="text-lg" aria-hidden="true" />{{ i18n.t().backToCompany }}
+    </button>
+  }
+</header>
+
+@switch (status()) {
+  @case ('loading') {
+    <div class="veil" role="status">
+      <p class="text-xl font-semibold">{{ i18n.t().walkLoading }}</p>
+      <p class="mt-1 text-muted">{{ i18n.t().walkLoadingNote }}</p>
+      <span class="progress" aria-hidden="true"></span>
+    </div>
+  }
+  @case ('failed') {
+    <div class="veil" role="alert">
+      <wtw-state-message [heading]="i18n.t().walkFailed" [actionLabel]="i18n.t().retry" (action)="start()" />
+      <a
+        class="text-accent underline underline-offset-4"
+        target="_blank"
+        rel="noopener noreferrer"
+        [href]="googleEarthUrl(company())"
+        >{{ i18n.t().openEarth }}</a
+      >
+    </div>
+  }
+  @case ('ready') {
+    <p class="hint">{{ i18n.t().walkHint }}</p>
+    <div class="pad" dir="ltr">
+      @for (key of pad; track key.move) {
+        <button
+          type="button"
+          [attr.aria-label]="i18n.t()[key.text]"
+          [title]="i18n.t()[key.text]"
+          (pointerdown)="scene?.moves?.add(key.move)"
+          (pointerup)="scene?.moves?.delete(key.move)"
+          (pointerleave)="scene?.moves?.delete(key.move)"
+          (pointercancel)="scene?.moves?.delete(key.move)"
+          (contextmenu)="$event.preventDefault()"
+        >
+          <ng-icon [name]="key.icon" class="text-xl" aria-hidden="true" />
+        </button>
+      }
+    </div>
+  }
+}
+<div #credits class="credits" dir="ltr"></div>

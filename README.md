@@ -1,0 +1,163 @@
+# WhereToWork: companies in Riyadh
+
+An aerial map of 818 companies in Riyadh for people looking for work. Find a company by name, field or district, open its
+careers page, and see how to get to its door by metro, bus or car. In Arabic (RTL) and English.
+
+![WhereToWork](desk/cover.jpg)
+
+**Live:** https://wheretowork-riyadh.vercel.app
+
+## What is in here
+
+| Folder | What it is |
+|---|---|
+| `desk/` | The live site: plain JavaScript modules, MapLibre GL and Web Audio, with no build step |
+| `api/` | ASP.NET Core API over SQL Server: the companies, sending your CV, and reading your job search record |
+| `web/` | The first version of the site, in Angular 22 |
+| `tools/`, `scripts/` | Data import, publishing and local start-up |
+
+The page has a second side that exists only on your own computer: it sends your CV from your own mailbox and shows who
+answered. `desk/owner.js` decides, and the public copy contains none of that data. The visitor's saved companies stay in
+their browser. See [ROADMAP.md](ROADMAP.md) for what is not built.
+
+## Where the data comes from
+
+| What | Source | How sure |
+|---|---|---|
+| 818 companies | Overture Maps, December 2026 (CDLA-Permissive-2.0, Apache-2.0, CC0) | Real, but nobody has checked them. The site says so on every company |
+| Districts, tower outlines, heights, streets | OpenStreetMap (ODbL) | Mostly right, with gaps |
+| Tower facades and colours | Written for this project | Approximate. The data has no facades |
+| Aerial photos | Esri World Imagery | Real |
+| Metro and bus stops and lines | Open data of the Royal Commission for Riyadh City (2024 for buses) | Real. Minutes are estimates |
+| Careers pages | Collected from the companies' own sites | 221 companies have one |
+| Walk around the company | Outlines: Overture Maps (OpenStreetMap and Microsoft, ODbL). Streets: OpenFreeMap. Ground height: AWS Terrain Tiles. Drawn with three-map-terrain | Places, outlines, streets and roof photos are real. Walls are drawn, and most heights are estimated from the size of the building |
+| "360° photo" | Link to Google Maps, no key | Real, but the nearest photo can be indoors or next door, and many side streets have none |
+
+`tools/places` rebuilds the company list, and `web/scripts/build-towers.mjs` rebuilds the towers. The import
+skips restaurants, shops, branches, government offices, and places with only a mobile number.
+
+## Stack
+
+Angular 22, Tailwind CSS 4, Mapbox GL JS (MapLibre GL without a token) · ASP.NET Core on .NET 10, EF Core 10 ·
+SQL Server
+
+## Run it
+
+You need Node 22 or later, a .NET SDK 10 or later with the ASP.NET Core 10 runtime, and SQL Server.
+
+**API**, on http://localhost:5080 with Swagger at `/swagger`:
+
+```bash
+dotnet run --project api/src/WhereToWork.API
+```
+
+In Development this creates the `WhereToWork` database on `localhost`, applies migrations and imports the companies.
+
+**Web app**, on http://localhost:4310, in a second terminal:
+
+```bash
+npm --prefix web install
+npm --prefix web start
+```
+
+## Send your CV from your own mailbox
+
+`POST /api/v1/applications` sends one message with your CV attached, through your own Gmail. It answers only on
+your computer, only to the sites in `Cors:Origins`, and never in production. Save the mailbox once, in PowerShell 7:
+
+```powershell
+./scripts/set-mail.ps1 -CvPath C:\path\to\cv.pdf
+```
+
+It asks for a [Gmail app password](https://myaccount.google.com/apppasswords) and keeps it in .NET user secrets, outside
+the repository. Restart the API afterwards. Gmail limits
+how many messages an account may send in a day, so send a few at a time.
+
+## Follow up on your applications
+
+The API can read a job search folder on your computer and show what you applied to, who answered, and the roles still open.
+`tracker/tracker.csv` in that folder stays the only record: an email sent from the map adds a row, a new status changes
+only its own row, and an address that already had an email is refused. It answers only on your computer, like sending.
+
+```powershell
+./scripts/start-desk.ps1 -JobSearch "C:\path\to\job-search"
+```
+
+This opens your own desk at http://localhost:4330. Three things stay on your computer and are ignored by Git: `desk/letter.js`
+(copy `letter.example.js`), `desk/contacts.json` with the mailboxes you collected, and your sound clips in `desk/sounds/`.
+Add `?visitor` to the address to see the public version. To skip the parameter, save the folder in `scripts/desk.local.json`.
+
+## Publish
+
+The public site is a static copy of `desk/` without the private files. It does not need the API:
+
+```bash
+node scripts/make-public.mjs
+vercel deploy site --prod --project wheretowork-riyadh
+```
+
+## Limits of the public site
+
+- **Aerial photos.** Without a Mapbox token the map uses Esri World Imagery, which is fine for trying the
+  project locally. **The live site still uses it.** A public site with real traffic needs its own licensed access, such as an ArcGIS key.
+- **Driving routes.** The default is OSRM's public demo server, which is not meant for real traffic. Change
+  the address in `desk/pro.js` (or `WTW_ROUTING_URL` for `web/`) to your own OSRM server. A visitor's start point is sent to whichever server is set.
+- **HTTPS.** Browsers only share a visitor's location with secure pages (and `localhost`).
+- **Mapbox mode is not fully tested.** The engine loads and a rejected token shows an error, but nobody has
+  run the full map with a valid token yet.
+
+## Environment variables
+
+| Variable | Used by | Default | Notes |
+|---|---|---|---|
+| `ConnectionStrings__Default` | API | Local SQL Server in Development, none elsewhere | Required in production |
+| `Cors__Origins__0` | API | `http://localhost:4310` in Development | The web app's address |
+| `Database__MigrateOnStartup` | API | `true` in Development only | |
+| `Database__ImportPlaces` | API | `true` in Development only | Imports the real companies. Needs the setting above |
+| `Database__SeedDemoData` | API | `false` | Adds 135 fictional companies, used by the tests |
+| `WTW_API_URL` | Web | `http://localhost:5080` | |
+| `WTW_ROUTING_URL` | Web | `https://router.project-osrm.org` | An OSRM server |
+| `WTW_MAPBOX_TOKEN` | Web | empty | Public `pk.` token. Limit it to your site's address in Mapbox |
+| `WTW_TEST_SQL` | Tests | LocalDB | Server part of a connection string |
+
+For the web app, copy `web/.env.example` to `web/.env`. The values are written to `public/env.js` on every
+start and build, and visitors can read them, so never put a secret there.
+
+## Database migrations
+
+Run these from `api/`:
+
+```bash
+dotnet tool restore
+dotnet ef migrations add <Name> -p src/WhereToWork.Infrastructure -s src/WhereToWork.API -o Persistence/Migrations
+dotnet ef database update -p src/WhereToWork.Infrastructure -s src/WhereToWork.API
+```
+
+For production, create a script to review and run yourself:
+
+```bash
+dotnet ef migrations script --idempotent -p src/WhereToWork.Infrastructure -s src/WhereToWork.API -o migrate.sql
+```
+
+## Tests
+
+```bash
+dotnet test api/WhereToWork.slnx
+npm --prefix web test
+```
+
+The API tests create a temporary database and drop it afterwards.
+
+## API
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/v1/companies?search=&category=&district=&page=&pageSize=` | One page of companies |
+| `GET /api/v1/companies/map?search=&category=&district=` | Every match as a map point |
+| `GET /api/v1/companies/{slug}` | One company |
+| `GET /api/v1/categories`, `GET /api/v1/districts` | Filter values with counts |
+| `GET /health` | API and database state |
+
+## More
+
+[ARCHITECTURE.md](ARCHITECTURE.md) · [ROADMAP.md](ROADMAP.md) · [Task checklist](docs/TASKS.md)

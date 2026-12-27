@@ -1,0 +1,55 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border-radius: 1rem;
+  text-align: start;
+  transition: background 0.2s;
+}
+.row:hover,
+.row.is-lit {
+  background: var(--color-raised);
+}
+.row:focus-visible {
+  outline-offset: -2px;
+}
+.skeleton {
+  border-radius: 0.6rem;
+  background: var(--color-raised);
+  animation: breathe 1.2s ease-in-out infinite alternate;
+}
+@keyframes breathe {
+  to {
+    background: var(--color-line);
+  }
+}
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0 1.25rem 0.75rem;
+  padding: 0.25rem;
+  border-radius: 1rem;
+  background: var(--color-raised);
+}
+.tabs button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: 2.5rem;
+  border-radius: 0.8rem;
+  font-size: 0.875rem;
+}
+.tabs button[aria-pressed='true'] {
+  background: var(--color-surface);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgb(19 33 27 / 0.15);
+}

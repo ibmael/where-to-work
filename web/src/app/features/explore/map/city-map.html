@@ -1,0 +1,66 @@
+<div
+  #container
+  class="size-full"
+  [attr.inert]="tourView() ? '' : null"
+  role="region"
+  [attr.aria-label]="i18n.t().map"
+></div>
+
+<div
+  #tooltip
+  hidden
+  dir="auto"
+  class="pointer-events-none absolute left-0 top-0 whitespace-nowrap rounded-xl bg-ink px-3 py-1.5 text-sm font-medium text-white"
+>
+  {{ tooltipName() }}
+</div>
+
+@if (!tourView()) {
+  <div class="controls">
+    @if (hasStreetMap()) {
+      <button type="button" class="base" (click)="toggleBase()">
+        <ng-icon
+          [name]="base() === 'photos' ? 'lucideMap' : 'lucideSatellite'"
+          class="text-lg"
+          aria-hidden="true"
+        />
+        {{ base() === 'photos' ? i18n.t().streetMap : i18n.t().aerialMap }}
+      </button>
+    }
+    <button
+      type="button"
+      class="map-button rounded-2xl text-route"
+      [attr.aria-label]="i18n.t().locate"
+      [title]="i18n.t().locate"
+      (click)="showMe()"
+    >
+      <ng-icon name="lucideLocateFixed" />
+    </button>
+    <div class="hidden flex-col divide-y divide-line overflow-hidden rounded-2xl lg:flex">
+      <button type="button" class="map-button" (click)="zoom(1)" [attr.aria-label]="i18n.t().zoomIn">
+        <ng-icon name="lucidePlus" />
+      </button>
+      <button type="button" class="map-button" (click)="zoom(-1)" [attr.aria-label]="i18n.t().zoomOut">
+        <ng-icon name="lucideMinus" />
+      </button>
+    </div>
+    <button
+      type="button"
+      class="map-button rounded-2xl"
+      [attr.aria-label]="i18n.t().tilt"
+      [title]="i18n.t().tilt"
+      (click)="toggleTilt()"
+    >
+      <ng-icon name="lucideBox" />
+    </button>
+    <button
+      type="button"
+      class="map-button rounded-2xl"
+      [attr.aria-label]="i18n.t().home"
+      [title]="i18n.t().home"
+      (click)="goHome()"
+    >
+      <ng-icon name="lucideHouse" />
+    </button>
+  </div>
+}

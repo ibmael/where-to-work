@@ -1,0 +1,107 @@
+<main class="fixed inset-0 overflow-hidden">
+  <wtw-city-map
+    [attr.inert]="walking() ? '' : null"
+    class="absolute inset-0"
+    [class.on-landing]="landing()"
+    [companies]="store.companies()"
+    [looks]="store.looks()"
+    [savedOnly]="store.savedOnly()"
+    [savedSlugs]="saved.slugs()"
+    [shownSlugs]="store.shownSlugs()"
+    [selectedSlug]="store.selectedSlug()"
+    [hoveredSlug]="store.hoveredSlug()"
+    [tourView]="tourView()"
+    (companySelect)="select($event)"
+    (companyHover)="store.hoveredSlug.set($event)"
+    (statusChange)="mapStatus.set($event)"
+    (streetSpots)="streetSpots.set($event)"
+  />
+
+  @if (landing()) {
+    <wtw-landing animate.leave="leaving" class="absolute inset-0 z-20" (viewChange)="view.set($event)" />
+  } @else {
+    <h1 class="sr-only">WhereToWork: {{ i18n.t().tagline }}</h1>
+  }
+
+  <div
+    class="dock"
+    [attr.inert]="walking() ? '' : null"
+    [class.is-away]="landing()"
+    [class.is-driving]="driving()"
+  >
+    <header class="bar" [attr.inert]="landing() ? '' : null">
+      <wtw-search-box
+        class="search block"
+        [value]="store.search()"
+        (valueChange)="store.search.set($event)"
+      />
+      <wtw-category-switches
+        class="filters mt-2.5 block"
+        [categories]="store.categories()"
+        [active]="store.category()"
+        (activeChange)="store.category.set($event)"
+      />
+    </header>
+
+    <section class="sheet" [class.is-open]="sheetOpen()" [attr.inert]="landing() ? '' : null">
+      <button
+        type="button"
+        class="handle"
+        [disabled]="!!store.selectedSlug() || driving()"
+        [attr.aria-expanded]="sheetOpen()"
+        [attr.aria-label]="sheetOpen() ? i18n.t().closeList : i18n.t().openList"
+        (click)="listOpen.set(!listOpen())"
+      ></button>
+      @if (trip.phase() !== 'off') {
+        <wtw-trip-panel class="view" (ended)="trip.end()" />
+      } @else {
+        @for (slug of store.selectedSlug() ? [store.selectedSlug()] : []; track slug) {
+          <wtw-company-panel
+            class="view"
+            [streetSpot]="streetSpots()?.photos ?? null"
+            (walk)="walking.set(true)"
+            (closed)="store.select(null)"
+            (directions)="go()"
+          />
+        }
+        <!-- Kept while a company is open, so the list is where the visitor left it. -->
+        <wtw-results-panel class="view" [class.hidden]="store.selectedSlug()" />
+      }
+    </section>
+  </div>
+
+  <a
+    routerLink="/"
+    class="brand"
+    [attr.inert]="walking() ? '' : null"
+    [class.is-landing]="landing()"
+    [attr.aria-label]="i18n.t().brandHome"
+  >
+    WhereToWork
+  </a>
+  <button
+    type="button"
+    class="language"
+    [attr.inert]="walking() ? '' : null"
+    [class.is-landing]="landing()"
+    [attr.lang]="i18n.lang() === 'en' ? 'ar' : 'en'"
+    (click)="i18n.toggle()"
+  >
+    <ng-icon name="lucideLanguages" class="text-lg text-muted" aria-hidden="true" />
+    {{ i18n.t().switchLanguage }}
+  </button>
+
+  @if (walking() && selected(); as company) {
+    @defer (on immediate) {
+      <wtw-street-walk
+        [company]="company"
+        [spot]="streetSpots()?.walk ?? null"
+        (closed)="walking.set(false)"
+      />
+    }
+  }
+
+  @if (mapStatus() === 'failed') {
+    <p role="alert" class="map-error">{{ i18n.t().mapError }}</p>
+  }
+</main>

@@ -1,0 +1,20 @@
+bin/
+obj/
+node_modules/
+dist/
+.angular/
+.vs/
+.idea/
+*.user
+TestResults/
+# secrets and per-machine settings
+.env
+*.local.json
+web/public/env.js
+# yours alone: your letter, the mailboxes you collected, and your sound clips
+desk/letter.js
+desk/contacts.json
+desk/sounds/*/
+# built by scripts/make-public.mjs
+site/
+.vercel

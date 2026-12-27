@@ -1,0 +1,44 @@
+<div class="window" aria-hidden="true"></div>
+
+<div class="copy">
+  <h1 class="text-4xl font-semibold leading-[1.2] lg:text-[3.4rem] lg:leading-[1.15]">
+    {{ i18n.t().heroTitle }}
+  </h1>
+  <p class="mt-4 max-w-md text-lg leading-relaxed text-muted">{{ i18n.t().heroBody }}</p>
+
+  <form class="mt-6 max-w-lg lg:mt-8" role="search" (submit)="$event.preventDefault(); open()">
+    <wtw-search-box [value]="store.search()" (valueChange)="store.search.set($event)" />
+    <div class="mt-3 flex flex-wrap gap-2">
+      <button type="submit" class="button button-main">{{ i18n.t().openMap }}</button>
+      <button type="button" class="button button-quiet" (click)="near()">
+        <ng-icon name="lucideLocateFixed" class="text-lg" aria-hidden="true" />{{ i18n.t().nearMe }}
+      </button>
+    </div>
+  </form>
+
+  @if (store.sectors().length) {
+    <h2 class="mt-8 text-sm text-muted lg:mt-10">{{ i18n.t().chooseSector }}</h2>
+    <ul class="-mx-2 mt-2 grid max-w-xl grid-cols-1 sm:grid-cols-2">
+      @for (sector of sectors(); track sector.slug) {
+        <li>
+          <button type="button" class="sector" (click)="open(sector.slug)">
+            <wtw-sector-badge [look]="sector.look" />
+            <span class="font-medium">{{ sector.name }}</span>
+            <span class="text-sm tabular-nums text-muted">{{ sector.count }}</span>
+          </button>
+        </li>
+      }
+    </ul>
+  }
+  <p class="mt-6 max-w-md text-xs leading-relaxed text-muted">
+    {{ i18n.t().unconfirmed }} {{ i18n.t().aerialNote }}
+  </p>
+</div>
+
+<div class="views" role="group" [attr.aria-label]="i18n.t().views">
+  @for (view of views(); track $index; let i = $index) {
+    <button type="button" class="view" [attr.aria-pressed]="current() === i" (click)="show(i)">
+      {{ view }}
+    </button>
+  }
+</div>

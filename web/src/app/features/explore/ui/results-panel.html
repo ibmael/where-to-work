@@ -1,0 +1,110 @@
+<div class="flex items-center justify-between gap-3 px-5 pb-3 pt-4">
+  <h2>
+    <span class="text-2xl font-semibold tabular-nums" aria-live="polite">{{
+      store.shown() ? total() : '–'
+    }}</span>
+    <span class="text-muted"> {{ i18n.t().results }}</span>
+  </h2>
+  <select
+    class="h-10 max-w-40 rounded-xl bg-raised px-3 text-sm"
+    [attr.aria-label]="i18n.t().district"
+    [value]="store.district()"
+    #district
+    (change)="store.district.set(district.value)"
+  >
+    <option value="">{{ i18n.t().allDistricts }}</option>
+    @for (item of store.districts(); track item.slug) {
+      <option [value]="item.slug" [selected]="item.slug === store.district()">
+        {{ i18n.pick(item.name) }}
+      </option>
+    }
+  </select>
+</div>
+<div class="tabs" role="group" [attr.aria-label]="i18n.t().results">
+  <button type="button" [attr.aria-pressed]="!store.savedOnly()" (click)="store.savedOnly.set(false)">
+    {{ i18n.t().everyCompany }}
+  </button>
+  <button type="button" [attr.aria-pressed]="store.savedOnly()" (click)="store.savedOnly.set(true)">
+    <ng-icon name="lucideBookmark" aria-hidden="true" />
+    {{ i18n.t().myCompanies }}
+    <span class="tabular-nums text-muted">{{ store.savedCount() }}</span>
+  </button>
+</div>
+@if (note(); as note) {
+  <p class="mx-5 mb-3 rounded-xl bg-raised px-4 py-3 text-sm leading-relaxed" role="status">{{ note }}</p>
+}
+
+<div class="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+  @if (store.failed()) {
+    <wtw-state-message
+      [heading]="i18n.t().apiErrorTitle"
+      [body]="i18n.t().apiErrorBody"
+      [actionLabel]="i18n.t().retry"
+      (action)="store.retry()"
+    />
+  } @else if (store.firstLoad()) {
+    <p class="sr-only" role="status">{{ i18n.t().loading }}</p>
+    @for (row of skeletons; track row) {
+      <div class="flex gap-3 px-3 py-3" aria-hidden="true">
+        <div class="skeleton size-11"></div>
+        <div class="flex-1 pt-1">
+          <div class="skeleton h-4 w-2/3"></div>
+          <div class="skeleton mt-2 h-3 w-1/2"></div>
+        </div>
+      </div>
+    }
+  } @else {
+    <ul>
+      @for (row of rows(); track row.slug) {
+        <li>
+          <button
+            type="button"
+            class="row"
+            [class.is-lit]="row.slug === store.hoveredSlug()"
+            (click)="store.select(row.slug)"
+            (mouseenter)="store.hoveredSlug.set(row.slug)"
+            (mouseleave)="store.hoveredSlug.set(null)"
+          >
+            <wtw-sector-badge [look]="row.look" />
+            <span class="min-w-0 flex-1">
+              <span class="name block truncate font-medium">{{ row.name }}</span>
+              <span class="block truncate text-sm text-muted">{{ row.about }}</span>
+              @if (row.saved; as saved) {
+                <span class="mt-1.5 flex items-center gap-2 text-xs">
+                  <wtw-status-label [status]="saved.status" />
+                  {{ saved.at }}
+                </span>
+              }
+            </span>
+            @if (row.distance) {
+              <span class="shrink-0 text-sm tabular-nums text-muted">{{ row.distance }}</span>
+            }
+          </button>
+        </li>
+      } @empty {
+        <li>
+          @if (store.savedOnly() && !store.savedCount()) {
+            <wtw-state-message
+              [heading]="i18n.t().noSavedTitle"
+              [body]="i18n.t().noSavedBody"
+              [actionLabel]="i18n.t().everyCompany"
+              (action)="store.savedOnly.set(false)"
+            />
+          } @else {
+            <wtw-state-message
+              [heading]="i18n.t().emptyTitle"
+              [body]="i18n.t().emptyBody"
+              [actionLabel]="i18n.t().clearFilters"
+              (action)="store.clearFilters()"
+            />
+          }
+        </li>
+      }
+    </ul>
+    @if (total() > rows().length) {
+      <button type="button" class="button button-quiet mx-3 mt-2" (click)="showMore()">
+        {{ i18n.t().more }}
+      </button>
+    }
+  }
+</div>
