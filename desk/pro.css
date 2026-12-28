@@ -132,3 +132,5 @@
 #m .mail .seal{z-index:5;left:50%;top:56%;width:3.4rem;height:3.4rem;margin:-1.7rem;border-radius:50%;display:grid;place-items:center;background:#14181a;color:#d6f74c}#m .mail .seal svg{width:1.7rem;height:1.7rem}
 #m .cheer p{z-index:3;display:grid;gap:.3rem;padding:0 1.5rem}#m .cheer strong{font:700 clamp(2.4rem,7vw,3.8rem)/1.35 Alexandria,sans-serif}#m .cheer span{font-size:1.05rem;color:#dfe5df}
 .reel small a,#m .gate .fine a{color:inherit;text-underline-offset:.25em}.reel small a{margin-inline-start:.6rem}
+[dir=ltr] #m .who bdi{text-align:left}
+@media(min-width:761px) and (max-height:860px){#m .dash{overflow:hidden auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}#m .duo{flex:none}#m .duo ul{overflow:visible}}

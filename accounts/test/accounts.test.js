@@ -64,6 +64,9 @@ test('records, changes and removes an application', async () => {
   const [a] = body.applications; assert.equal(a.sentOn, body.today); assert.equal((Date.parse(a.followUpOn) - Date.parse(a.sentOn)) / 864e5, 7);
   assert.equal((await ask('applications', 'PATCH', { slug: 'elm', status: 'Interview' }, { cookie })).status, 204);
   ({ body } = await ask('applications', 'GET', undefined, { cookie })); assert.deepEqual([body.applications[0].status, body.applications[0].followUpOn], ['Interview', '']);
+  // A wrong press can be taken back: it waits for an answer again, and has no answer date.
+  assert.equal((await ask('applications', 'PATCH', { slug: 'elm', status: 'Applied' }, { cookie })).status, 204);
+  ({ body } = await ask('applications', 'GET', undefined, { cookie })); assert.deepEqual([body.applications[0].status, body.applications[0].repliedOn, !!body.applications[0].followUpOn], ['Applied', '', true]);
   await ask('applications', 'DELETE', { slug: 'elm' }, { cookie }); assert.equal((await ask('applications', 'GET', undefined, { cookie })).body.applications.length, 0);
 });
 test('keeps people apart', async () => {

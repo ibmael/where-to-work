@@ -154,7 +154,7 @@ export function handlers(query, mailboxes = {}) {
         if (!text(slug, 200) || (!followedUp && !STATUSES.includes(status))) throw new Refused(400, 'bad-request');
         const rows = followedUp
           ? await query(`update applications set follow_up_on = ${TODAY} + 7 where user_id = $1 and slug = $2 returning slug`, [user.id, slug])
-          : await query(`update applications set status = $3, replied_on = ${TODAY}, follow_up_on = null where user_id = $1 and slug = $2 returning slug`, [user.id, slug, status]);
+          : await query(`update applications set status = $3::text, replied_on = case when $3::text <> 'Applied' then ${TODAY} end, follow_up_on = case when $3::text = 'Applied' then ${TODAY} + 7 end where user_id = $1 and slug = $2 returning slug`, [user.id, slug, status]);
         if (!rows.length) throw new Refused(404, 'missing');
         return reply(204);
       },
