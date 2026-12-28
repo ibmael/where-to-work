@@ -39,6 +39,8 @@ export const SOUNDS = {
   review: run([0], 0, .7, .4),
   cylinder: run([0], 0, .6, .4),
   sent: run([4, 7, 12], .1, .8, .6),
+  /** A letter has left. It climbs with the envelope, then rings a full bright chord as the seal lands, so it cannot be taken for a refusal. */
+  delivered: (k, t) => { run([0, 4, 7, 12, 16], .13, .8, .5)(k, t + .1); k.air(t + .5, .5, .8, 500, 1800); [12, 16, 19, 24].forEach((s, x) => k.soft(s, t + 1.24 + x * .025, .62 - x * .09, 1.7)); },
   zaffa: run([0, 4, 7, 12], .12, .9, .9),
   interview: run([0, 4, 7, 12], .12, .9, .9),
   no: run([-3, -8], .16, .9, .5),
@@ -50,7 +52,7 @@ export const SOUNDS = {
 };
 
 /** The owner's own clips. Each moment has a folder in sounds/, and a clip there takes the place of the sound. */
-const MOMENTS = { 'تنبيه جديد': 'alert', 'المقابلة قربت': 'soon', 'أكشن': 'action', 'فتحت شركة': 'open', 'الكاميرا طايرة': 'fly', 'وصلنا للشركة': 'land', 'شركة كلمتها قبل كده': 'again', 'رجعت': 'back', 'الداشبورد': 'follow', 'صفحة الإرسال': 'post', 'اتبعت الإيميل': 'sent', 'زفة': 'zaffa', 'حصلت مشكلة': 'no', 'رفض': 'reject', 'مقابلة': 'interview', 'حفظت شركة': 'tea', 'طريق المترو': 'metro', 'طريق العربية': 'horn', 'يلا نتحرك': 'go' };
+const MOMENTS = { 'تنبيه جديد': 'alert', 'المقابلة قربت': 'soon', 'أكشن': 'action', 'فتحت شركة': 'open', 'الكاميرا طايرة': 'fly', 'وصلنا للشركة': 'land', 'شركة كلمتها قبل كده': 'again', 'رجعت': 'back', 'الداشبورد': 'follow', 'صفحة الإرسال': 'post', 'اتبعت الإيميل': 'delivered', 'زفة': 'zaffa', 'حصلت مشكلة': 'no', 'رفض': 'reject', 'مقابلة': 'interview', 'حفظت شركة': 'tea', 'طريق المترو': 'metro', 'طريق العربية': 'horn', 'يلا نتحرك': 'go' };
 const clips = new Map(), LONGEST = 7;
 /** Decoded before the first press, so that the opening can use a clip too. */
 const load = async () => { const c = new OfflineAudioContext(2, 1, 44100), links = async path => [...(await fetch(path).then(r => (r.ok ? r.text() : '')).catch(() => '')).matchAll(/href="([^"]+)"/g)].map(x => x[1]);
