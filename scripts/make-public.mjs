@@ -15,6 +15,7 @@ for (const name of ['handlers.js', 'neon.js', 'passwords.js']) await cp(new URL(
 const contacts = JSON.parse(await readFile(new URL('contacts.json', from), 'utf8').catch(() => '{}'));
 const mailboxes = Object.fromEntries(Object.entries(contacts).map(([slug, c]) => [slug, (c.hr?.[0] ?? c.general?.[0])?.email]).filter(([, email]) => email));
 await writeFile(new URL('lib/mailboxes.js', site), `export default ${JSON.stringify(mailboxes)};\n`);
+await writeFile(new URL('mailed.json', to), JSON.stringify(Object.keys(mailboxes)));
 await cp(new URL('api/', accounts), new URL('api/', site), { recursive: true });
 const { type, dependencies } = JSON.parse(await readFile(new URL('package.json', accounts), 'utf8'));
 await writeFile(new URL('package.json', site), JSON.stringify({ name: 'where-to-work-site', private: true, type, dependencies }, null, 2));
