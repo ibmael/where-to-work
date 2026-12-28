@@ -5,12 +5,13 @@ import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PGlite } from '../accounts/node_modules/@electric-sql/pglite/dist/index.js';
 import { handlers } from '../accounts/handlers.js';
+import { prover } from '../accounts/google-proof.js';
 
 const root = fileURLToPath(new URL('../site/public', import.meta.url)), port = +(process.argv[2] ?? 4340);
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png' };
 const db = new PGlite();
 await db.exec(await readFile(new URL('../accounts/schema.sql', import.meta.url), 'utf8'));
-const api = handlers(async (text, values) => (await db.query(text, values)).rows, (await import('../site/lib/mailboxes.js')).default);
+const api = handlers(async (text, values) => (await db.query(text, values)).rows, (await import('../site/lib/mailboxes.js')).default, prover((await import('../site/lib/google.js')).CLIENT));
 
 createServer(async (request, response) => {
   const { pathname, search } = new URL(request.url, `http://localhost:${port}`), run = api[pathname.replace(/^\/api\//, '')]?.[request.method];

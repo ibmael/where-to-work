@@ -27,7 +27,7 @@ export async function tracker({ $, esc, i, all, by, mails, hasSite, domain, API,
   const enter = gate({ $, i, esc, play, entered: () => entered(), reason: () => reason() });
   /** Which account this is: the address the visitor's CV goes out from. */
   const who = () => (OWNER ? '' : `<div class="who"><div>${i('Mail')}<p><small>${T('بتقدّم بالإيميل ده')}</small><bdi dir="ltr">${esc(mine.account.email)}</bdi></p></div><div>${i('Paperclip')}<p><small role="status">${esc(cvNote) || T('وبالـCV ده')}</small><a href="/api/cv" download><bdi>${esc(mine.account.cv)}</bdi></a></p><label class="swap">${T('غيّره')}<input type="file" accept="application/pdf,.pdf" data-newcv aria-label="${T('غيّر الـCV')}"></label></div><button data-me="leave">${T('اخرج')}</button></div>`);
-  const erase = () => `<button class="erase" data-me="erase">${T('امسح حسابي')}</button>`;
+  const erase = () => `<div class="safe"><button class="erase" data-me="pass">${T('غيّر كلمة السر')}</button><button class="erase" data-me="erase">${T('امسح حسابي')}</button></div>`;
   const hit = t => !q || t.toLowerCase().includes(q.toLowerCase());
   const chip = a => `<u class="st ${a.status}">${STATE[a.status] ?? esc(a.status)}</u>`;
   const extra = a => `<div class="more">${[a.reply && `<p><b>${T('الرد')}</b> ${esc(a.reply)}</p>`, a.nextStep && `<p><b>${T('الخطوة الجاية')}</b> ${esc(a.nextStep)}</p>`, a.notes && `<p class="n">${esc(a.notes)}</p>`, a.email && `<p><bdi dir="ltr">${esc(a.email)}</bdi></p>`].filter(Boolean).join('')}
@@ -43,7 +43,7 @@ export async function tracker({ $, esc, i, all, by, mails, hasSite, domain, API,
     return `<div class="dash">${chart(a)}<div class="duo"><section><h2>${T('بعتنا لهم إيميل')} <b>${num(mail.length)}</b></h2><ul>${mail.slice(0, 40).map(person).join('')}</ul>${mail.length > 40 ? `<button class="rest" data-tab="mail">${T('كلهم')}</button>` : ''}</section><section><h2>${T('ردّوا علينا')} <b>${num(back.length)}</b></h2>${byMail || !OWNER ? '' : `<p class="fine">${T('كل الردود جت من التقديم على الوظايف. الإيميلات لسه محدش رد عليها.')}</p>`}<ul>${back.map(person).join('')}</ul></section></div></div>`; };
   const list = () => { if (tab === 'dash') return; const l = rows(); $('.tls', el).innerHTML = l.slice(0, limit).join('') || `<li class="none">${T('مفيش حاجة هنا')}</li>`; };
   /** With `again` the page was only read again, so a form that is being filled in stays as it is. */
-  const draw = (node, again) => { el = node; sure = false; const out = !OWNER && !data && mine.account.email === null, noCv = !OWNER && !!data && !mine.account.cv; el.closest('#m').classList.toggle('out', out || noCv); if (out || noCv) { if (!again || !$('form.gate', el)) (out ? enter.draw : enter.missing)(el); return; }
+  const draw = (node, again) => { el = node; sure = false; const out = !OWNER && (enter.busy || !data && mine.account.email === null), noCv = !OWNER && !!data && !mine.account.cv; el.closest('#m').classList.toggle('out', out || noCv); if (out || noCv) { if (!again || !$('form.gate', el)) (out ? enter.draw : enter.missing)(el); return; }
     el.onchange = async e => { if (!e.target.matches('[data-newcv]') || !e.target.files[0]) return; $('.who small[role]', el).textContent = T('بنرفع الـCV…'); const no = await mine.putCv(e.target.files[0]); play(no ? 'no' : 'sent'); cvNote = no ? WHY[no] ?? T('ما اترفعش. جرّب تاني') : T('الـCV الجديد اتحفظ'); await refresh(true); draw(el); cvNote = ''; };
     if (!OWNER && !data) { el.innerHTML = `<div class="sheet"><h1>${T('الحسابات مش بترد')}</h1><p class="none">${T('الخريطة شغّالة عادي. الداشبورد محتاجة اتصال، جرّب كمان شوية.')}</p><button class="go" data-me="retry">${T('جرّب تاني')}</button></div>`; return; }
     if (!data) { el.innerHTML = `<div class="sheet"><h1>${T('المتابعة مش مربوطة')}</h1><p class="none">${T('شغّل الصفحة من scripts/start-desk.ps1 عشان تقرا فولدر البحث عن شغل.')}</p></div>`; return; }
@@ -62,6 +62,7 @@ export async function tracker({ $, esc, i, all, by, mails, hasSite, domain, API,
     $('.tls', el).onscroll = e => { const t = e.target; if (t.scrollTop + t.clientHeight > t.scrollHeight - 300 && limit < rows().length) { limit += 60; list(); } }; };
   const again = () => { const y = $('.tls', el)?.scrollTop ?? 0; draw(el); $('.tls', el) && ($('.tls', el).scrollTop = y); };
   const click = async e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.me === 'pass') { enter.change(); play('tab'); draw(el); return $('.gate input:not([hidden])', el).focus(); }
     if (b.dataset.me) { const what = b.dataset.me; if (what === 'erase' && !sure) { sure = true; b.textContent = T('اضغط تاني لمسح الحساب وكل اللي فيه'); return; } b.disabled = true; sure = false;
       if (what !== 'retry' && !await (what === 'leave' ? mine.leave() : mine.erase())) { b.disabled = false; b.textContent = T('ما نفعش. جرّب تاني'); play('no'); return; }
       play(what === 'retry' ? 'again' : 'unsave'); tab = 'dash'; opened = null; await refresh(); return draw(el); }

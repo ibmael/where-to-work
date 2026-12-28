@@ -24,6 +24,9 @@ const why = async r => (r?.ok ? '' : (await r?.json().catch(() => null))?.error 
 export const enter = async (fresh, email, password, cv) => { let r; file = null;
   if (fresh) { const form = new FormData(); form.set('email', email); form.set('password', password); form.set('cv', cv, cv.name); r = await send('account', { method: 'POST', body: form }, 60000); } else r = await ask('session', 'POST', { email, password });
   const no = await why(r); if (!no) await bringOld(); return no; };
+/** A new password for someone who forgot it, with Google's word that the address is theirs. */
+export const reset = async (token, email, password) => { file = null; forget(); return why(await ask('password', 'POST', { token, email, password })); };
+export const newPassword = async (current, password) => why(await ask('password', 'PUT', { current, password }));
 /** What is wrong with a file before it is sent, or ''. The server looks again. */
 export const wrong = async f => (!f?.size ? 'no-cv' : f.size > 3 * 1024 * 1024 ? 'big-cv' : await f.slice(0, 5).text() !== '%PDF-' ? 'not-pdf' : '');
 export const putCv = async f => { file = null; return await wrong(f) || why(await send('cv', { method: 'PUT', headers: { 'Content-Type': 'application/pdf', 'X-File-Name': encodeURIComponent(f.name) }, body: f }, 60000)); };

@@ -2,11 +2,15 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { before, test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
+import { createSign, generateKeyPairSync } from 'node:crypto';
 import { handlers } from '../handlers.js';
+import { prover } from '../google-proof.js';
 import { move } from '../move.js';
 
 let api, db, ip = 0;
-before(async () => { db = new PGlite(); await db.exec(await readFile(new URL('../schema.sql', import.meta.url), 'utf8')); api = handlers(async (text, values) => (await db.query(text, values)).rows, { elm: 'jobs@elm.test' }); });
+before(async () => { db = new PGlite(); await db.exec(await readFile(new URL('../schema.sql', import.meta.url), 'utf8')); api = handlers(async (text, values) => (await db.query(text, values)).rows, { elm: 'jobs@elm.test' }, prover('our-app', async kid => (kid === 'k1' ? keys.publicKey.export({ format: 'jwk' }) : undefined))); });
+const keys = generateKeyPairSync('rsa', { modulusLength: 2048 }), other = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const word = (claims, { key = keys.privateKey, kid = 'k1', alg = 'RS256' } = {}) => { const now = Math.floor(Date.now() / 1000), part = x => Buffer.from(JSON.stringify(x)).toString('base64url'), text = `${part({ alg, kid })}.${part({ iss: 'https://accounts.google.com', aud: 'our-app', iat: now, exp: now + 3600, email_verified: true, ...claims })}`; return `${text}.${createSign('RSA-SHA256').update(text).sign(key).toString('base64url')}`; };
 
 const PDF = new TextEncoder().encode('%PDF-1.7 a small test file');
 const form = ({ email, password, cv = PDF, name = 'My CV.pdf' }) => { const f = new FormData(); f.set('email', email); f.set('password', password); if (cv) f.set('cv', new Blob([cv]), name); return f; };
@@ -119,4 +123,26 @@ test('says it is down, and nothing more, when the database fails', async () => {
   const broken = handlers(async () => { throw new Error('secret address'); }), log = console.error; console.error = () => {};
   const r = await broken.applications.GET(new Request('https://map.test/api', { headers: { cookie: '__Host-wtw=x' } })); console.error = log;
   assert.equal(r.status, 503); assert.deepEqual(await r.json(), { error: 'down' });
+});
+test('lets the owner of the address set a new password, and signs everyone else out', async () => {
+  const old = await join('for.got@gmail.com'), email = 'for.got@gmail.com', password = 'brand new', reset = (token, more = {}) => ask('password', 'POST', { token, email, password, ...more });
+  await ask('applications', 'POST', one, { cookie: old });
+  const done = await reset(word({ email: 'forgot@gmail.com' })); assert.equal(done.status, 200);
+  assert.equal((await ask('applications', 'GET', undefined, { cookie: old })).body.email, null);
+  assert.equal((await ask('applications', 'GET', undefined, { cookie: done.cookie })).body.applications.length, 1);
+  assert.equal((await ask('session', 'POST', { email, password: 'a long enough one' })).status, 401); assert.equal((await ask('session', 'POST', { email, password })).status, 200);
+});
+test('refuses a word that is not from Google, not for this site, old, or about someone else', async () => {
+  await join('safe@gmail.com'); await join('boss@firm.test'); const now = Math.floor(Date.now() / 1000), email = 'safe@gmail.com', reset = async (token, to = email) => (await ask('password', 'POST', { token, email: to, password: 'stolen one' })).status;
+  const bad = [undefined, 'a.b.c', word({ email }, { key: other.privateKey }), word({ email }, { kid: 'k2' }), word({ email }, { alg: 'none' }), word({ email, aud: 'another-app' }), word({ email, iss: 'https://evil.test' }), word({ email, iat: now - 3600 }), word({ email, exp: now - 1 }), word({ email, email_verified: false }), word({ email: 'someone@gmail.com' }), word({ email }).replace(/\.[^.]+\./, `.${Buffer.from(JSON.stringify({ email })).toString('base64url')}.`)];
+  for (const token of bad) assert.equal(await reset(token), 403);
+  assert.equal(await reset(word({ email: 'boss@firm.test' }), 'boss@firm.test'), 403); assert.equal(await reset(word({ email: 'boss@firm.test', hd: 'firm.test' }), 'boss@firm.test'), 200);
+  assert.equal(await reset(word({ email: 'nobody@gmail.com' }), 'nobody@gmail.com'), 404);
+  assert.equal((await ask('session', 'POST', { email, password: 'a long enough one' })).status, 200);
+});
+test('changes a password only for someone who knows the current one', async () => {
+  const cookie = await join('change@example.com'), second = (await ask('session', 'POST', { email: 'change@example.com', password: 'a long enough one' })).cookie, change = (body, as = cookie) => ask('password', 'PUT', body, { cookie: as });
+  assert.equal((await change({ current: 'wrong', password: 'next one' })).body.error, 'wrong-current'); assert.equal((await change({ current: 'a long enough one', password: 'abc' })).body.error, 'bad-password'); assert.equal((await change({ current: 'a long enough one', password: 'next one' }, '')).status, 401);
+  assert.equal((await change({ current: 'a long enough one', password: 'next one' })).status, 204);
+  assert.equal((await ask('applications', 'GET', undefined, { cookie })).body.email, 'change@example.com'); assert.equal((await ask('applications', 'GET', undefined, { cookie: second })).body.email, null);
 });

@@ -10,7 +10,8 @@ if (JSON.stringify(careers).includes('mailto:')) throw new Error('careers.json h
 await rm(site, { recursive: true, force: true });
 await mkdir(to, { recursive: true });
 for (const name of await readdir(from)) if (!PRIVATE.has(name)) await cp(new URL(name, from), new URL(name, to), { recursive: true });
-for (const name of ['handlers.js', 'neon.js', 'passwords.js']) await cp(new URL(name, accounts), new URL(`lib/${name}`, site));
+for (const name of ['handlers.js', 'neon.js', 'passwords.js', 'google-proof.js']) await cp(new URL(name, accounts), new URL(`lib/${name}`, site));
+await cp(new URL('google.js', from), new URL('lib/google.js', site));
 // The addresses stay on the server: HR's own when the company published one, or else its general one.
 const contacts = JSON.parse(await readFile(new URL('contacts.json', from), 'utf8').catch(() => '{}'));
 const mailboxes = Object.fromEntries(Object.entries(contacts).map(([slug, c]) => [slug, (c.hr?.[0] ?? c.general?.[0])?.email]).filter(([, email]) => email));

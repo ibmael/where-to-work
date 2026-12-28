@@ -1,3 +1,4 @@
+import { mailboxOf } from './google-proof.js';
 import { checkPassword, digest, hashPassword, newToken } from './passwords.js';
 
 const COOKIE = '__Host-wtw', DAYS = 30, MAX_APPLICATIONS = 2000, MAX_BODY = 400_000, MAX_CV = 3 * 1024 * 1024;
@@ -46,8 +47,8 @@ function application(a) {
 }
 
 /** `query(sql, values)` resolves to rows; the same handlers run on Neon and on the local test database.
-    `mailboxes` maps a company to the address it published for applicants. */
-export function handlers(query, mailboxes = {}) {
+    `mailboxes` maps a company to the address it published for applicants. `prove` turns a sign-in from Google into the address it belongs to, or null. */
+export function handlers(query, mailboxes = {}, prove = async () => null) {
   /** Counts a try and refuses it when there were too many in the last quarter of an hour. */
   const limit = async (key, most) => {
     const [{ count }] = await query(`insert into attempts (key, count) values ($1, 1) on conflict (key) do update set
@@ -101,6 +102,30 @@ export function handlers(query, mailboxes = {}) {
       async DELETE(request) {
         await query('delete from users where id = $1', [(await need(request)).id]);
         return reply(204, undefined, cookie('', 0));
+      },
+    },
+    password: {
+      /** For someone who forgot it: Google says the address is theirs, and the new password signs everyone else out. */
+      async POST(request) {
+        const body = await bodyOf(request), { email, password } = credentials(body), ip = place(request);
+        await limit(`reset:${ip}`, 20);
+        const proved = await prove(body.token);
+        if (!proved || mailboxOf(proved) !== mailboxOf(email)) throw new Refused(403, 'unproven');
+        const [user] = await query(`with u as (update users set password = $2 where email = $1 returning id, email), s as (delete from sessions where user_id in (select id from u)) select id, email from u`, [email, await hashPassword(password)]);
+        if (!user) throw new Refused(404, 'no-account');
+        await query('delete from attempts where key = any($1)', [[digest(`login:${email}`), digest(`login:${email}:${ip}`)]]);
+        return reply(200, { email: user.email }, await open(user.id));
+      },
+      /** For someone who is signed in and knows it. This visit stays open, the others close. */
+      async PUT(request) {
+        const user = await need(request), { current, password } = await bodyOf(request);
+        const next = credentials({ email: user.email, password }).password;
+        await limit(`change:${user.id}`, 10);
+        const [{ password: stored }] = await query('select password from users where id = $1', [user.id]);
+        if (typeof current !== 'string' || current.length > 200 || !await checkPassword(current, stored)) throw new Refused(403, 'wrong-current');
+        await query('update users set password = $2 where id = $1', [user.id, await hashPassword(next)]);
+        await query('delete from sessions where user_id = $1 and token_hash <> $2', [user.id, digest(tokenOf(request))]);
+        return reply(204);
       },
     },
     cv: {
