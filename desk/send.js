@@ -9,9 +9,21 @@ export const direct = email => !!CLIENT && GMAIL.test(email ?? '');
 export const ready = () => (script ??= new Promise((ok, no) => { if (window.google?.accounts?.oauth2) return ok(); const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.onload = ok; s.onerror = () => { script = null; s.remove(); no(new Error('google')); }; document.head.append(s); }));
 export const forget = () => (token = null);
 
+/** Where the browser blocks Google's window, Google opens in this page and comes back to it with the answer after the #.
+    The answer is taken off the address at once, and it counts only when this page asked for it. */
+const ASKED = 'wtw-asked', answer = (() => { const p = new URLSearchParams(location.hash.slice(1)); if (!p.has('state') || !(p.has('access_token') || p.has('error'))) return null; history.replaceState(null, '', location.pathname + location.search);
+  let asked = null; try { asked = JSON.parse(sessionStorage.getItem(ASKED)); } catch { /* not ours */ } sessionStorage.removeItem(ASKED); return asked?.state === p.get('state') ? { ...asked, key: p.get('access_token'), scope: p.get('scope') ?? '', time: +p.get('expires_in') || 0 } : null; })();
+/** Leaves for Google. `letter` is kept in this tab until the visitor is back. */
+export const leaveToAsk = (email, letter) => { const state = crypto.randomUUID(); sessionStorage.setItem(ASKED, JSON.stringify({ state, email, letter }));
+  location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ client_id: CLIENT, redirect_uri: `${location.origin}/`, response_type: 'token', scope: `openid email ${SCOPE}`, login_hint: email, state })}`); };
+/** What Google answered, once: the letter that was waiting, and '' or the reason it cannot be sent yet. */
+let taken = false;
+export const returned = async () => { if (!answer || taken) return null; taken = true; const { email, letter, key } = answer; let why = ''; try { if (!key) why = 'closed'; else await keep(email, key, answer.scope, answer.time); } catch (e) { why = e.message; } return { email, letter, why }; };
+const keep = async (email, key, scope, time) => { if (!scope.split(' ').includes(SCOPE)) throw new Error('refused'); const who = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: `Bearer ${key}` } }).then(x => x.json()).catch(() => null); if (!who?.email) throw new Error('google'); if (plain(who.email) !== plain(email)) throw new Error('other'); token = { email, key, until: Date.now() + (time - 60) * 1000 }; return key; };
+
 const allow = email => new Promise((ok, no) => { if (token?.email === email && token.until > Date.now()) return ok(token.key); if (!window.google?.accounts?.oauth2) return no(new Error('google'));
   google.accounts.oauth2.initTokenClient({ client_id: CLIENT, scope: `openid email ${SCOPE}`, login_hint: email, error_callback: e => no(new Error(e.type === 'popup_failed_to_open' ? 'popup' : 'closed')),
-    callback: async r => { if (r.error || !r.scope?.split(' ').includes(SCOPE)) return no(new Error('refused')); const who = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: `Bearer ${r.access_token}` } }).then(x => x.json()).catch(() => null); if (!who?.email) return no(new Error('google')); if (plain(who.email) !== plain(email)) return no(new Error('other')); token = { email, key: r.access_token, until: Date.now() + (r.expires_in - 60) * 1000 }; ok(token.key); } }).requestAccessToken({ prompt: '' }); });
+    callback: r => (r.error ? no(new Error('refused')) : keep(email, r.access_token, r.scope ?? '', r.expires_in).then(ok, no)) }).requestAccessToken({ prompt: '' }); });
 /** Gmail reads a.b@gmail.com and ab@googlemail.com as one mailbox. */
 const plain = e => { const [name, host] = e.toLowerCase().split('@'); return /^(gmail|googlemail)\.com$/.test(host) ? name.split('+')[0].replaceAll('.', '') : `${name}@${host}`; };
 
