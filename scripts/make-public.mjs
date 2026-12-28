@@ -22,5 +22,6 @@ const headers = [
   ['Permissions-Policy', 'geolocation=(self), camera=(), microphone=()'],
 ].map(([key, value]) => ({ key, value }));
 const redirects = [{ source: '/map', destination: '/', permanent: false }];
-await writeFile(new URL('vercel.json', site), JSON.stringify({ redirects, headers: [{ source: '/(.*)', headers }] }, null, 2));
+// The accounts run in Frankfurt, beside their database.
+await writeFile(new URL('vercel.json', site), JSON.stringify({ regions: ['fra1'], redirects, headers: [{ source: '/(.*)', headers }] }, null, 2));
 console.log('The public site is ready in site/.');
