@@ -17,8 +17,8 @@ careers page, and see how to get to its door by metro, bus or car. In Arabic (RT
 | `tools/`, `scripts/` | Data import, publishing and local start-up |
 
 The page has a second side that exists only on your own computer: it sends your CV from your own mailbox and shows who
-answered. `desk/owner.js` decides, and the public copy contains none of that data. The visitor's saved companies stay in
-their browser. See [ROADMAP.md](ROADMAP.md) for what is not built.
+answered. `desk/owner.js` decides, and the public copy contains none of that data. Visitors get their own
+dashboard instead: they record where they applied, and it stays in their browser (`desk/mine.js`). See [ROADMAP.md](ROADMAP.md) for what is not built.
 
 ## Where the data comes from
 

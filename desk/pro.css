@@ -88,7 +88,6 @@
 .reel small{margin-top:1.2rem;min-height:1.5em;color:#94a09b;font-size:.92rem}
 @media(prefers-reduced-motion:reduce){.splash.iris,.reel,.splash .slate i{animation:none!important}.splash.iris{display:none}}
 /* ---------- the subtitle over the company ---------- */
-.quip{pointer-events:none;z-index:2}.quip p{max-width:19rem;padding:.5rem 1rem;border-radius:.6rem;background:rgba(10,12,13,.9);color:#fff;font:600 1.05rem/1.6 'IBM Plex Sans Arabic',sans-serif;text-align:center;animation:quip 3.6s both}@keyframes quip{0%{opacity:0;scale:.7;translate:0 1rem}8%{opacity:1;scale:1.06;translate:0 0}12%,88%{opacity:1;scale:1}100%{opacity:0;translate:0 -.5rem}}
 /* ---------- dashboard ---------- */
 #m{--s1:#338ced;--s2:#e76624}#m[data-theme=light]{--s1:#257de0;--s2:#f47230}
 #m .sum{grid-template-columns:repeat(5,auto)}
@@ -105,3 +104,4 @@
 #m .need strong{display:block;font-size:1.25rem;font-weight:700;line-height:1.5}
 #m .mute[data-off=true]{color:#fff;background:#c4291d}.reel .unmute{min-height:2.75rem;margin-top:1rem;padding:0 1.2rem;border:0;border-radius:.7rem;background:#c4291d;color:#fff;font:inherit;cursor:pointer}
 #m .side:has(>:only-child){grid-template-columns:1fr}#m .side>:only-child{flex:1;width:100%}
+#m .foot:has(.many[hidden]){grid-template-columns:1fr}#m .foot:has(.many[hidden]) .follow{min-height:3rem}#m .mark{display:grid;gap:.6rem;padding:1rem 0}#m .mark p{color:var(--soft);line-height:1.7}#m .mark button{display:flex;align-items:center;gap:.6rem;min-height:2.9rem;padding:0 1rem;border:1px solid var(--line);border-radius:.8rem;font-weight:600}#m .mark button:hover{border-color:var(--hot)}
