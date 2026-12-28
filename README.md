@@ -107,7 +107,7 @@ vercel deploy site --prod --project wheretowork-riyadh
 - **LinkedIn.** `desk/linkedin.json` holds the pages that companies link to from their own site. The others open LinkedIn's search.
 - **Moving your tracker.** `node --env-file=.env scripts/move-tracker.mjs <email>` copies the local tracker into your account. Changes do not travel back, and running it again puts the tracker's version over changes made on the site.
 - **Letters.** Some programs store Arabic in a PDF as scrambled shapes. Those lines are left out, and the visitor completes the letter.
-- **Accounts.** Emails are not verified and a lost password cannot be reset, because the site does not send mail yet.
+- **Accounts.** Emails are not verified at sign-up, because the site does not send mail yet. A lost password can be reset for Gmail and Google Workspace addresses, which Google confirms (`accounts/google-proof.js`); other addresses have no way back in.
 - **Aerial photos.** Without a Mapbox token the map uses Esri World Imagery, which is fine for trying the
   project locally. **The live site still uses it.** A public site with real traffic needs its own licensed access, such as an ArcGIS key.
 - **Driving routes.** The default is OSRM's public demo server, which is not meant for real traffic. Change
