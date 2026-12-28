@@ -113,5 +113,5 @@
 #m .gate .say{margin:0;color:#ff8a7a}#m[data-theme=light] .gate .say{color:#b3261e}#m .gate .say:empty{display:none}#m .gate .fine{margin:0}
 #m .who{display:flex;align-items:center;gap:.8rem;grid-column:1/-1;padding:.9rem 2rem;border-bottom:1px solid var(--line)}#m .who svg{flex:none;width:1.25rem;height:1.25rem;color:var(--hot)}#m .who p{flex:1;min-width:0}#m .who small{display:block;font-size:.78rem;color:var(--soft)}#m .who bdi{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;text-align:start}[dir=rtl] #m .who bdi{text-align:right}
 #m .who button,#m .erase{min-height:2.75rem;padding:0 1rem;border:1px solid var(--line);border-radius:.8rem;font-size:.88rem;font-weight:600}#m .who button:hover,#m .erase:hover{border-color:var(--hot)}#m .erase{margin-top:1rem;color:var(--soft);align-self:flex-start}
-#m .track:has(>.who){grid-template-rows:auto minmax(0,1fr)}#m .erase{flex:none;margin-bottom:1.2rem}@media(max-width:760px){#m .who{order:-2;padding:.8rem 1rem}}
+#m .track:has(>.who){grid-template-rows:auto minmax(0,1fr)}#m .erase{flex:none;margin-bottom:1.2rem}@media(max-width:760px){#m .who{flex:none;order:-2;padding:.8rem 1rem}}
 @media(min-width:761px){#m.out[data-view=track] .panel{width:25rem}}
