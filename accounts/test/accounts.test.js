@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { before, test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { handlers } from '../handlers.js';
+import { move } from '../move.js';
 
 let api, db, ip = 0;
 before(async () => { db = new PGlite(); await db.exec(await readFile(new URL('../schema.sql', import.meta.url), 'utf8')); api = handlers(async (text, values) => (await db.query(text, values)).rows); });
@@ -76,6 +77,16 @@ test('brings in a browser list without changing what the account has', async () 
   await ask('applications', 'POST', { applications: [{ ...one, status: 'Rejected', sentOn: '2026-01-01' }, { slug: 'stc', company: 'stc', source: 'LinkedIn jobs', status: 'Replied', sentOn: '2026-01-02', repliedOn: '2026-01-05' }] }, { cookie });
   const { applications } = (await ask('applications', 'GET', undefined, { cookie })).body;
   assert.deepEqual(applications.map(a => [a.slug, a.status, a.repliedOn]), [['stc', 'Replied', '2026-01-05'], ['elm', 'Applied', '']]);
+});
+test('moves a tracker in, keeps two applications to one company, and can run again', async () => {
+  const cookie = await join('tracker@example.com'), query = async (text, values) => (await db.query(text, values)).rows, row = { company: 'Elm', source: 'Direct email', status: 'Sent', sentOn: '2026-12-01', email: 'jobs@elm.test', person: 'Private Person', notes: 'private note', nextStep: 'Call' };
+  const list = [{ ...row, id: 'a1' }, { ...row, id: 'a2', source: 'Bayt', status: 'Bounced' }, { ...row, id: 'a3', status: 'Drafted', sentOn: '' }, { ...row, id: 'a4', company: 'Nowhere' }], place = a => (a.company === 'Elm' ? 'elm' : undefined);
+  assert.deepEqual(await move(query, 'tracker@example.com', list, place), { moved: 3, onMap: 2, left: 1 });
+  assert.equal((await ask('applications', 'PATCH', { slug: '~a1', status: 'Replied' }, { cookie })).status, 204);
+  await move(query, 'tracker@example.com', [{ ...list[0], status: 'Interview' }, ...list.slice(1)], place);
+  const { applications } = (await ask('applications', 'GET', undefined, { cookie })).body;
+  assert.deepEqual(applications.map(a => [a.id, a.slug, a.status, a.nextStep]), [['~a1', 'elm', 'Interview', 'Call'], ['~a2', 'elm', 'Bounced', 'Call'], ['~a4', null, 'Sent', 'Call']]);
+  assert.ok(!JSON.stringify(await query('select * from applications', [])).match(/Private Person|private note/)); await assert.rejects(move(query, 'nobody@example.com', list, place));
 });
 test('refuses unknown values, signed-out changes and other sites', async () => {
   const cookie = await join('strict@example.com');

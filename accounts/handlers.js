@@ -23,7 +23,7 @@ async function bodyOf(request) {
 function credentials({ email, password }) {
   const address = text(email, 254)?.toLowerCase();
   if (!address || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(address)) throw new Refused(400, 'bad-email');
-  if (typeof password !== 'string' || password.length < 8 || password.length > 200) throw new Refused(400, 'bad-password');
+  if (typeof password !== 'string' || password.length < 6 || password.length > 200) throw new Refused(400, 'bad-password');
   return { email: address, password };
 }
 
@@ -122,7 +122,7 @@ export function handlers(query) {
       async GET(request) {
         const user = await find(request);
         if (!user) return reply(200, { email: null });
-        const applications = await query(`select slug as id, slug, company, source, status, to_char(sent_on, 'YYYY-MM-DD') as "sentOn",
+        const applications = await query(`select slug as id, coalesce(nullif(place, ''), case when slug not like '~%' then slug end) as slug, company, source, status, email, subject, reply, next_step as "nextStep", to_char(sent_on, 'YYYY-MM-DD') as "sentOn",
           coalesce(to_char(replied_on, 'YYYY-MM-DD'), '') as "repliedOn", coalesce(to_char(follow_up_on, 'YYYY-MM-DD'), '') as "followUpOn"
           from applications where user_id = $1 order by sent_on, slug`, [user.id]);
         const [{ today, cv: name }] = await query(`select to_char(${TODAY}, 'YYYY-MM-DD') as today, (select name from cvs where user_id = $1) as cv`, [user.id]);

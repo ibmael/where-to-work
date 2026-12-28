@@ -38,3 +38,10 @@ create table if not exists cvs (
   data bytea not null check (octet_length(data) <= 3145728),
   updated_at timestamptz not null default now()
 );
+
+-- What a job tracker knows beyond a visitor's own record. `place` is the company on the map, when there is one.
+alter table applications add column if not exists place text not null default '';
+alter table applications add column if not exists email text not null default '';
+alter table applications add column if not exists subject text not null default '';
+alter table applications add column if not exists reply text not null default '';
+alter table applications add column if not exists next_step text not null default '';

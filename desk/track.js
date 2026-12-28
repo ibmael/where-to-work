@@ -3,20 +3,17 @@ import { T, LANG } from './lang.js';
 import { deadline, left } from './badge.js';
 import { OWNER } from './owner.js';
 import * as mine from './mine.js';
+import { host, free, placer } from './place.js';
 import { gate, WHY } from './account.js';
-const FREE = new Set(['gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'live.com', 'icloud.com', 'linkedin.com']);
 const STATE = { Sent: T('مستني رد'), Applied: T('مستني رد'), Replied: T('ردّوا'), Interview: T('مقابلة'), Offer: T('عرض'), Rejected: T('رفض'), Bounced: T('ما وصلتش'), Drafted: T('لسه ما اتبعتش'), Skipped: T('اتشالت') };
-const words = t => (t ?? '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(w => w && !/^(co|company|ltd|llc|group|the|saudi|arabia|ksa|est|limited|شركة|مجموعة|مؤسسة)$/.test(w)).join(' ');
-const host = e => (e ?? '').split('@')[1]?.toLowerCase() ?? '';
 
 export async function tracker({ $, esc, i, all, by, mails, hasSite, domain, API, num, play }) {
-  const url = API.replace(/applications$/, 'job-search'), byMail = new Map(), byName = new Map(); let data = null, was = new Map(), open = new Map(), sentTo = new Set(), hosts = new Set();
-  for (const c of all) { for (const m of mails(c)) { byMail.set(m.email.toLowerCase(), c.slug); if (!FREE.has(host(m.email))) byMail.set(host(m.email), c.slug); } if (hasSite(c)) byMail.set(domain(c).replace(/^www\./, '').toLowerCase(), c.slug); for (const n of [c.ar, c.en]) if (words(n).length > 2) byName.set(words(n), c.slug); }
-  const place = r => byMail.get((r.email ?? '').toLowerCase()) ?? (FREE.has(host(r.email)) ? undefined : byMail.get(host(r.email))) ?? byName.get(words(r.company));
+  const url = API.replace(/applications$/, 'job-search'); let data = null, was = new Map(), open = new Map(), sentTo = new Set(), hosts = new Set();
+  const place = placer(all.map(c => ({ slug: c.slug, ar: c.ar, en: c.en, emails: mails(c).map(m => m.email), domain: hasSite(c) ? domain(c) : '' })));
   /** With `keep`, a failed read leaves the last good record in place. */
   const refresh = async keep => { const got = API ? await fetch(url).then(r => (r.status === 200 ? r.json() : null)).catch(() => null) : await mine.read(); if (!got && keep && mine.account.email === undefined) return; data = got; was = new Map(); open = new Map(); if (!data) return;
     for (const a of data.applications) { a.slug ??= place(a); if (a.slug && !['Drafted', 'Skipped'].includes(a.status)) was.set(a.slug, a); } for (const p of data.positions) { p.slug = place(p); if (p.slug) open.set(p.slug, [...(open.get(p.slug) ?? []), p]); }
-    sentTo = new Set(data.contacted.map(e => e.toLowerCase())); hosts = new Set([...sentTo].map(host).filter(h => !FREE.has(h))); };
+    sentTo = new Set(data.contacted.map(e => e.toLowerCase())); hosts = new Set([...sentTo].map(host).filter(h => !free(h))); };
   await refresh();
 
   const days = d => Math.round((new Date(data.today) - new Date(d)) / 864e5), ago = d => { const n = days(d); return !d ? '' : n <= 0 ? T('النهارده') : n === 1 ? T('امبارح') : n === 2 ? T('من يومين') : n < 11 ? `${T('من {0} أيام', n)}` : `${T('من {0} يوم', n)}`; };
@@ -25,7 +22,7 @@ export async function tracker({ $, esc, i, all, by, mails, hasSite, domain, API,
   const isMail = a => /email/i.test(a.source);
   const CHANNEL = a => (/email/i.test(a.source) ? T('إيميل مباشر') : /connect/i.test(a.source) ? T('رسايل LinkedIn') : /linkedin jobs/i.test(a.source) ? T('وظايف LinkedIn') : /ats|company site/i.test(a.source) ? T('موقع الشركة') : T('مصادر تانية'));
   const TABS = { dash: [T('الملخص')], all: [T('الكل'), live], wait: [T('مستني رد'), waits], reply: [T('ردّوا'), answered], mail: [T('إيميلات'), a => live(a) && isMail(a)], due: [T('متابعة'), a => waits(a) && a.followUpOn && a.followUpOn <= data.today], bounce: [T('ما وصلتش'), a => a.status === 'Bounced'], jobs: [T('وظايف مفتوحة')] };
-  if (!OWNER) for (const k of ['bounce', 'jobs']) delete TABS[k];
+  if (!OWNER) delete TABS.jobs;
   let tab = 'dash', q = '', limit = 60, opened = null, note = '', el = null, toMap = () => {}, entered = () => {}, reason = () => '', sure = false, cvNote = '';
   const enter = gate({ $, i, esc, play, entered: () => entered(), reason: () => reason() });
   /** Which account this is: the address the visitor's CV goes out from. */
@@ -54,7 +51,7 @@ export async function tracker({ $, esc, i, all, by, mails, hasSite, domain, API,
     const a = data.applications.filter(live), n = f => a.filter(f).length, talks = data.applications.filter(x => ['Interview', 'Offer'].includes(x.status)), drafts = data.applications.filter(x => x.status === 'Drafted'), ready = data.positions.filter(p => p.decision === 'apply'), later = due();
     const by = new Map(); for (const x of a) { const k = by.get(CHANNEL(x)) ?? { sent: 0, back: 0, talk: 0 }; k.sent++; if (answered(x)) k.back++; if (['Interview', 'Offer'].includes(x.status)) k.talk++; by.set(CHANNEL(x), k); }
     el.innerHTML = `${who()}<div class="sheet"><div class="sum"><div><b>${num(n(isMail))}</b><span>${T('إيميل اتبعت')}</span></div><div><b>${num(a.length - n(isMail))}</b><span>${T('تقديم ورسايل')}</span></div><div><b>${num(n(waits))}</b><span>${T('مستنيين رد')}</span></div><div><b>${n(answered)}</b><span>${T('ردّوا، منهم {0} رفض', n(x => x.status === 'Rejected'))}</span></div><div class="hot"><b>${talks.length}</b><span>${T('مقابلات')}</span></div></div>
-        <div class="bar">${Object.entries(TABS).map(([k, [t, f]]) => `<button data-tab="${k}" aria-pressed="${k === tab}">${t}${k === 'dash' ? '' : ` <i>${f ? data.applications.filter(f).length : data.positions.length}</i>`}</button>`).join('')}</div>${tab === 'dash' ? summary(a) + (OWNER ? '' : erase()) : '<ul class="tls"></ul>'}</div>
+        <div class="bar">${Object.entries(TABS).filter(([k, [, f]]) => k !== 'bounce' || data.applications.some(f)).map(([k, [t, f]]) => `<button data-tab="${k}" aria-pressed="${k === tab}">${t}${k === 'dash' ? '' : ` <i>${f ? data.applications.filter(f).length : data.positions.length}</i>`}</button>`).join('')}</div>${tab === 'dash' ? summary(a) + (OWNER ? '' : erase()) : '<ul class="tls"></ul>'}</div>
       <div class="paper today"><h2>${T('محتاجك دلوقتي')}</h2>
         ${talks.map(x => `<button class="need urgent" data-go="reply" data-id="${x.id}"><b class="n">${esc(x.company)}</b>${deadline(x.nextStep) ? `<strong data-left="${deadline(x.nextStep)}">${left(deadline(x.nextStep)) ?? T('الميعاد فات')}</strong>` : ''}<span class="n">${esc(x.nextStep || x.reply || T('جهّز للمقابلة'))}</span></button>`).join('')}
         ${ready.length ? `<button class="need" data-go="jobs"><b>${T('{0} وظيفة مستنياك تقدّم', ready.length)}</b><span>${T('الإيجنت اختارها، وناقصها خطوة منك زي تسجيل دخول')}</span></button>` : ''}

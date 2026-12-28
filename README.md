@@ -102,6 +102,7 @@ vercel deploy site --prod --project wheretowork-riyadh
 
 ## Limits of the public site
 
+- **Moving your tracker.** `node --env-file=.env scripts/move-tracker.mjs <email>` copies the local tracker into your account. Changes do not travel back, and running it again puts the tracker's version over changes made on the site.
 - **Letters.** Some programs store Arabic in a PDF as scrambled shapes. Those lines are left out, and the visitor completes the letter.
 - **Accounts.** Emails are not verified and a lost password cannot be reset, because the site does not send mail yet.
 - **Aerial photos.** Without a Mapbox token the map uses Esri World Imagery, which is fine for trying the

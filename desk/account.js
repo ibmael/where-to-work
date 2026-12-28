@@ -3,7 +3,7 @@ import { T } from './lang.js';
 import * as mine from './mine.js';
 import { linesOf, holds } from './cv-letter.js';
 
-export const WHY = { 'no-cv': T('ارفع الـCV بتاعك الأول'), 'not-pdf': T('الملف لازم يكون PDF'), 'big-cv': T('الملف أكبر من 3 ميجا. صغّره وجرّب تاني.'), 'bad-email': T('الإيميل ده مش مكتوب صح'), 'bad-password': T('كلمة السر لازم تكون 8 حروف أو أكتر'), taken: T('الإيميل ده ليه حساب. اختار «عندي حساب» وادخل بيه.'), wrong: T('الإيميل أو كلمة السر غلط'), 'too-many': T('محاولات كتير. استنى ربع ساعة وجرّب تاني.') };
+export const WHY = { 'no-cv': T('ارفع الـCV بتاعك الأول'), 'not-pdf': T('الملف لازم يكون PDF'), 'big-cv': T('الملف أكبر من 3 ميجا. صغّره وجرّب تاني.'), 'bad-email': T('الإيميل ده مش مكتوب صح'), 'bad-password': T('كلمة السر أقصر من 6'), taken: T('الإيميل ده ليه حساب. اختار «عندي حساب» وادخل بيه.'), wrong: T('الإيميل أو كلمة السر غلط'), 'too-many': T('محاولات كتير. استنى ربع ساعة وجرّب تاني.') };
 
 /** `entered` runs once the visitor is in; `reason` names the company they were recording, if any. */
 export const gate = ({ $, i, esc, play, entered, reason }) => {
@@ -23,7 +23,7 @@ export const gate = ({ $, i, esc, play, entered, reason }) => {
       <div class="notice" id="gate-notice">${i('Mail')}<p><b>${fresh ? T('استخدم الإيميل اللي بتقدّم بيه على الشغل') : T('ادخل بالإيميل اللي بتقدّم بيه على الشغل')}</b>${T('لازم يكون نفس الإيميل المكتوب في الـCV، لأن الشركات هترد عليه، وهو اللي هيظهر في الداشبورد.')}</p></div>
       <label>${T('إيميل التقديم')}<input name="email" type="email" required maxlength="254" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="name@example.com" aria-describedby="gate-notice gate-say" value="${esc(email)}"></label>
       ${fresh ? field() : ''}
-      <label>${T('كلمة السر')}<input name="password" type="password" required minlength="8" maxlength="200" dir="ltr" autocomplete="${fresh ? 'new-password' : 'current-password'}" aria-describedby="gate-say">${fresh ? `<small>${T('8 حروف أو أكتر')}</small>` : ''}</label>
+      <label>${T('كلمة السر')}<input name="password" type="password" required minlength="6" maxlength="200" dir="ltr" autocomplete="${fresh ? 'new-password' : 'current-password'}" aria-describedby="gate-say">${fresh ? `<small>${T('أي 6 حروف أو أرقام تفتكرهم')}</small>` : ''}</label>
       <label class="tick"><input type="checkbox" name="show">${T('ورّيني كلمة السر')}</label>
       ${fresh ? `<label class="tick"><input type="checkbox" name="same" required aria-describedby="gate-say">${T('أيوه، ده الإيميل المكتوب في الـCV بتاعي')}</label>` : ''}
       <p class="say" id="gate-say" role="alert"></p><button class="go">${fresh ? T('اعمل الحساب') : T('ادخل')}</button>
@@ -34,7 +34,7 @@ export const gate = ({ $, i, esc, play, entered, reason }) => {
     form.onsubmit = async e => { e.preventDefault(); email = form.email.value.trim();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return say(WHY['bad-email'], form.email);
       if (fresh && !cv) return say(WHY['no-cv'], form.cv);
-      if (form.password.value.length < 8) return say(WHY['bad-password'], form.password);
+      if (form.password.value.length < 6) return say(WHY['bad-password'], form.password);
       if (fresh && !form.same.checked) return say(T('أكّد الأول إن ده الإيميل المكتوب في الـCV'), form.same);
       const go = $('.go', form); say(''); go.disabled = true;
       // An address that is not in the CV is asked about once; pressing again means it is right.
