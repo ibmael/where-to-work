@@ -8,7 +8,7 @@ const COLOURS = { technology: '#6f97ff', 'real-estate': '#35b98a', construction:
 const skip = !!sessionStorage.getItem('wtw-back'), el = document.createElement('div'); let open = () => {};
 export const started = new Promise(done => (open = done));
 if (skip) open(false); else {
-  el.className = 'splash'; el.innerHTML = `<canvas aria-hidden="true"></canvas><div class="reel"><strong>Where<em>To</em>Work</strong><h1>${T('شغلك الجاي')}<span>${T('نقطة من دول')}</span></h1><p role="status">${T('بنرسم الرياض من شركاتها…')}</p><button class="enter" disabled>${T('لحظة…')}</button>${sound.on ? '' : `<button class="unmute">${T('الصوت مقفول. شغّله')}</button>`}<small>${T('من عمل إبراهيم الغندور')}</small></div>`; document.body.append(el);
+  el.className = 'splash'; el.innerHTML = `<canvas aria-hidden="true"></canvas><div class="reel"><strong>Where<em>To</em>Work</strong><h1>${T('شغلك الجاي')}<span>${T('نقطة من دول')}</span></h1><p role="status">${T('بنرسم الرياض من شركاتها…')}</p><button class="enter" disabled>${T('لحظة…')}</button>${sound.on ? '' : `<button class="unmute">${T('الصوت مقفول. شغّله')}</button>`}<small>${T('من عمل إبراهيم الغندور')} <a href="privacy.html">${T('الخصوصية')}</a></small></div>`; document.body.append(el);
   const muted = el.querySelector('.unmute'); if (muted) muted.onclick = () => { sound.on = true; sound.wake(); sound.play('sent'); muted.remove(); };
 }
 const button = el.querySelector('.enter'), say = el.querySelector('p');

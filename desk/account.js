@@ -27,7 +27,7 @@ export const gate = ({ $, i, esc, play, entered, reason }) => {
       <label class="tick"><input type="checkbox" name="show">${T('ورّيني كلمة السر')}</label>
       ${fresh ? `<label class="tick"><input type="checkbox" name="same" required aria-describedby="gate-say">${T('أيوه، ده الإيميل المكتوب في الـCV بتاعي')}</label>` : ''}
       <p class="say" id="gate-say" role="alert"></p><button class="go">${fresh ? T('اعمل الحساب') : T('ادخل')}</button>
-      <p class="fine">${fresh ? T('بنحفظ إيميلك والـCV والشركات اللي سجّلتها بس. الـCV بيظهر لك إنت بس في الموقع، وتقدر تمسح الحساب وكل اللي فيه في أي وقت. مفيش استرجاع لكلمة السر لسه، فاحفظها.') : T('مفيش استرجاع لكلمة السر لسه.')}</p></form>`;
+      <p class="fine">${fresh ? T('بنحفظ إيميلك والـCV والشركات اللي سجّلتها بس. الـCV بيظهر لك إنت بس في الموقع، وتقدر تمسح الحساب وكل اللي فيه في أي وقت. مفيش استرجاع لكلمة السر لسه، فاحفظها.') : T('مفيش استرجاع لكلمة السر لسه.')} <a href="privacy.html" target="_blank" rel="noopener">${T('الخصوصية')}</a></p></form>`;
     const form = $('form', el), say = teller(form); if (fresh) watch(form, say);
     form.onclick = e => { const b = e.target.closest('[data-fresh]'); if (!b) return; fresh = !!b.dataset.fresh; email = form.email.value; play('tab'); draw(el); $(`[data-fresh="${b.dataset.fresh}"]`, el).focus(); };
     form.show.onchange = () => (form.password.type = form.show.checked ? 'text' : 'password');
