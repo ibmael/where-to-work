@@ -18,7 +18,7 @@ careers page, and see how to get to its door by metro, bus or car. In Arabic (RT
 
 The page has a second side that exists only on your own computer: it sends your CV from your own mailbox and shows who
 answered. `desk/owner.js` decides, and the public copy contains none of that data. Visitors get their own
-dashboard instead: they record where they applied, and it stays in their browser (`desk/mine.js`). See [ROADMAP.md](ROADMAP.md) for what is not built.
+dashboard instead: they sign up with the email they apply with, and record where they applied (`accounts/`). See [ROADMAP.md](ROADMAP.md) for what is not built.
 
 ## Where the data comes from
 
@@ -89,7 +89,10 @@ Add `?visitor` to the address to see the public version. To skip the parameter, 
 
 ## Publish
 
-The public site is a static copy of `desk/` without the private files. It does not need the API:
+The public site is a copy of `desk/` without the private files, plus the accounts API from `accounts/`. It does not need the .NET API.
+Accounts need a Postgres database whose address is in `DATABASE_URL` on Vercel. Create the tables once with
+`node --env-file=.env scripts/set-up-accounts.mjs`. To try it all here on an empty database, run `npm install` and `npm test`
+in `accounts/`, then `node scripts/make-public.mjs` and `node scripts/site-local.mjs`.
 
 ```bash
 node scripts/make-public.mjs
@@ -98,6 +101,7 @@ vercel deploy site --prod --project wheretowork-riyadh
 
 ## Limits of the public site
 
+- **Accounts.** Emails are not verified and a lost password cannot be reset, because the site does not send mail yet.
 - **Aerial photos.** Without a Mapbox token the map uses Esri World Imagery, which is fine for trying the
   project locally. **The live site still uses it.** A public site with real traffic needs its own licensed access, such as an ArcGIS key.
 - **Driving routes.** The default is OSRM's public demo server, which is not meant for real traffic. Change

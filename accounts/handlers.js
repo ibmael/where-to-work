@@ -1,0 +1,141 @@
+import { checkPassword, digest, hashPassword, newToken } from './passwords.js';
+
+const COOKIE = '__Host-wtw', DAYS = 30, MAX_APPLICATIONS = 2000, MAX_BODY = 400_000;
+const SOURCES = ['Company site', 'Email', 'LinkedIn jobs'];
+const STATUSES = ['Applied', 'Replied', 'Interview', 'Offer', 'Rejected'];
+const TODAY = "(now() at time zone 'Asia/Riyadh')::date";
+
+class Refused extends Error { constructor(status, code) { super(code); this.status = status; this.code = code; } }
+
+const reply = (status, body, headers = {}) => new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'Cache-Control': 'no-store', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers } });
+const cookie = (value, age) => ({ 'Set-Cookie': `${COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}` });
+const tokenOf = request => (request.headers.get('cookie') ?? '').split(/;\s*/).find(part => part.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
+const text = (value, max) => (typeof value === 'string' && value.trim() && value.length <= max ? value.trim() : null);
+const day = value => (/^\d{4}-\d{2}-\d{2}$/.test(value ?? '') && !Number.isNaN(Date.parse(value)) ? value : null);
+
+async function bodyOf(request) {
+  const raw = await request.text();
+  if (raw.length > MAX_BODY) throw new Refused(413, 'too-large');
+  try { const body = JSON.parse(raw); if (body && typeof body === 'object') return body; } catch { /* refused below */ }
+  throw new Refused(400, 'bad-request');
+}
+
+function credentials({ email, password }) {
+  const address = text(email, 254)?.toLowerCase();
+  if (!address || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(address)) throw new Refused(400, 'bad-email');
+  if (typeof password !== 'string' || password.length < 8 || password.length > 200) throw new Refused(400, 'bad-password');
+  return { email: address, password };
+}
+
+function application(a) {
+  const slug = text(a?.slug, 200), company = text(a?.company, 300);
+  if (!slug || !company || !SOURCES.includes(a.source)) throw new Refused(400, 'bad-request');
+  return { slug, company, source: a.source, status: STATUSES.includes(a.status) ? a.status : 'Applied', sent_on: day(a.sentOn), replied_on: day(a.repliedOn), follow_up_on: day(a.followUpOn) };
+}
+
+/** `query(sql, values)` resolves to rows; the same handlers run on Neon and on the local test database. */
+export function handlers(query) {
+  /** Counts a try and refuses it when there were too many in the last quarter of an hour. */
+  const limit = async (key, most) => {
+    const [{ count }] = await query(`insert into attempts (key, count) values ($1, 1) on conflict (key) do update set
+      count = case when attempts.since < now() - interval '15 minutes' then 1 else attempts.count + 1 end,
+      since = case when attempts.since < now() - interval '15 minutes' then now() else attempts.since end returning count`, [digest(key)]);
+    if (count > most) throw new Refused(429, 'too-many');
+  };
+  const place = request => request.headers.get('x-real-ip') ?? 'local';
+
+  const open = async id => {
+    const token = newToken();
+    await query(`insert into sessions (token_hash, user_id, expires_at) values ($1, $2, now() + make_interval(days => $3))`, [digest(token), id, DAYS]);
+    return cookie(token, DAYS * 86400);
+  };
+  const find = async request => {
+    const token = tokenOf(request);
+    return token ? (await query('select u.id, u.email from sessions s join users u on u.id = s.user_id where s.token_hash = $1 and s.expires_at > now()', [digest(token)]))[0] : undefined;
+  };
+  const need = async request => { const user = await find(request); if (!user) throw new Refused(401, 'signed-out'); return user; };
+
+  const routes = {
+    session: {
+      async POST(request) {
+        const { email, password } = credentials(await bodyOf(request)), ip = place(request), mine = `login:${email}:${ip}`;
+        await limit(`login:${ip}`, 40); await limit(mine, 10); await limit(`login:${email}`, 60);
+        const [user] = await query('select id, email, password from users where email = $1', [email]);
+        if (!await checkPassword(password, user?.password)) throw new Refused(401, 'wrong');
+        await query('delete from attempts where key = $1 or since < now() - interval \'1 day\'', [digest(mine)]);
+        await query('delete from sessions where expires_at < now()', []);
+        return reply(200, { email: user.email }, await open(user.id));
+      },
+      async DELETE(request) {
+        const token = tokenOf(request);
+        if (token) await query('delete from sessions where token_hash = $1', [digest(token)]);
+        return reply(204, undefined, cookie('', 0));
+      },
+    },
+    account: {
+      async POST(request) {
+        const { email, password } = credentials(await bodyOf(request));
+        await limit(`signup:${place(request)}`, 10);
+        const [user] = await query('insert into users (email, password) values ($1, $2) on conflict (email) do nothing returning id, email', [email, await hashPassword(password)]);
+        if (!user) throw new Refused(409, 'taken');
+        return reply(201, { email: user.email }, await open(user.id));
+      },
+      async DELETE(request) {
+        await query('delete from users where id = $1', [(await need(request)).id]);
+        return reply(204, undefined, cookie('', 0));
+      },
+    },
+    applications: {
+      /** Being signed out is a normal answer here: the map asks once for every visitor. */
+      async GET(request) {
+        const user = await find(request);
+        if (!user) return reply(200, { email: null });
+        const applications = await query(`select slug as id, slug, company, source, status, to_char(sent_on, 'YYYY-MM-DD') as "sentOn",
+          coalesce(to_char(replied_on, 'YYYY-MM-DD'), '') as "repliedOn", coalesce(to_char(follow_up_on, 'YYYY-MM-DD'), '') as "followUpOn"
+          from applications where user_id = $1 order by sent_on, slug`, [user.id]);
+        const [{ today }] = await query(`select to_char(${TODAY}, 'YYYY-MM-DD') as today`, []);
+        return reply(200, { email: user.email, today, applications });
+      },
+      /** Records one application, or brings in a list that was kept in the browser. What the account already has stays as it is. */
+      async POST(request) {
+        const user = await need(request), body = await bodyOf(request);
+        if (body.applications !== undefined && !Array.isArray(body.applications)) throw new Refused(400, 'bad-request');
+        const list = [...new Map((body.applications ?? [{ slug: body.slug, company: body.company, source: body.source }]).slice(0, MAX_APPLICATIONS).map(application).map(a => [a.slug, a])).values()];
+        await query(`insert into applications (user_id, slug, company, source, status, sent_on, replied_on, follow_up_on)
+          select $1::bigint, slug, company, source, status, coalesce(sent_on, ${TODAY}), replied_on, case when status = 'Applied' then coalesce(follow_up_on, ${TODAY} + 7) end
+          from jsonb_to_recordset($2::jsonb) as a(slug text, company text, source text, status text, sent_on date, replied_on date, follow_up_on date)
+          where (select count(*) from applications where user_id = $1::bigint) < ${MAX_APPLICATIONS}
+          on conflict (user_id, slug) do nothing`, [user.id, JSON.stringify(list)]);
+        return reply(204);
+      },
+      async PATCH(request) {
+        const user = await need(request), { slug, status, followedUp } = await bodyOf(request);
+        if (!text(slug, 200) || (!followedUp && !STATUSES.includes(status))) throw new Refused(400, 'bad-request');
+        const rows = followedUp
+          ? await query(`update applications set follow_up_on = ${TODAY} + 7 where user_id = $1 and slug = $2 returning slug`, [user.id, slug])
+          : await query(`update applications set status = $3, replied_on = ${TODAY}, follow_up_on = null where user_id = $1 and slug = $2 returning slug`, [user.id, slug, status]);
+        if (!rows.length) throw new Refused(404, 'missing');
+        return reply(204);
+      },
+      async DELETE(request) {
+        const user = await need(request), { slug } = await bodyOf(request);
+        if (!text(slug, 200)) throw new Refused(400, 'bad-request');
+        await query('delete from applications where user_id = $1 and slug = $2', [user.id, slug]);
+        return reply(204);
+      },
+    },
+  };
+
+  /** Refuses changes that another site asks for, and never shows a visitor what went wrong inside. */
+  const guard = run => async request => {
+    try {
+      if (request.method !== 'GET') { let from; try { from = new URL(request.headers.get('origin')).host; } catch { /* refused below */ } if (!from || from !== request.headers.get('host')) throw new Refused(403, 'other-site'); }
+      return await run(request);
+    } catch (error) {
+      if (error instanceof Refused) return reply(error.status, { error: error.code });
+      console.error(error.message);
+      return reply(503, { error: 'down' });
+    }
+  };
+  return Object.fromEntries(Object.entries(routes).map(([name, methods]) => [name, Object.fromEntries(Object.entries(methods).map(([method, run]) => [method, guard(run)]))]));
+}

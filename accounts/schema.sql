@@ -1,0 +1,32 @@
+create table if not exists users (
+  id bigint generated always as identity primary key,
+  email text not null unique check (email = lower(email)),
+  password text not null,
+  created_at timestamptz not null default now()
+);
+
+-- Only a hash of the cookie is kept, so a copy of this table cannot sign anyone in.
+create table if not exists sessions (
+  token_hash text primary key,
+  user_id bigint not null references users on delete cascade,
+  expires_at timestamptz not null
+);
+create index if not exists sessions_user on sessions (user_id);
+
+create table if not exists applications (
+  user_id bigint not null references users on delete cascade,
+  slug text not null,
+  company text not null,
+  source text not null,
+  status text not null default 'Applied',
+  sent_on date not null,
+  replied_on date,
+  follow_up_on date,
+  primary key (user_id, slug)
+);
+
+create table if not exists attempts (
+  key text primary key,
+  count integer not null,
+  since timestamptz not null default now()
+);

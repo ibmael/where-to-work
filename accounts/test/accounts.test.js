@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { before, test } from 'node:test';
+import { PGlite } from '@electric-sql/pglite';
+import { handlers } from '../handlers.js';
+
+let api, db, ip = 0;
+before(async () => { db = new PGlite(); await db.exec(await readFile(new URL('../schema.sql', import.meta.url), 'utf8')); api = handlers(async (text, values) => (await db.query(text, values)).rows); });
+
+const ask = async (route, method, body, { cookie = '', origin = 'https://map.test', from = `10.0.0.${++ip}` } = {}) => {
+  const response = await api[route][method](new Request('https://map.test/api', { method, body: body && JSON.stringify(body), headers: { host: 'map.test', 'x-real-ip': from, cookie, ...(origin ? { origin } : {}) } }));
+  const raw = await response.text();
+  return { status: response.status, body: raw ? JSON.parse(raw) : null, set: response.headers.get('set-cookie') ?? '', cookie: response.headers.get('set-cookie')?.split(';')[0] };
+};
+const join = async email => (await ask('account', 'POST', { email, password: 'a long enough one' })).cookie;
+const one = { slug: 'elm', company: 'Elm', source: 'Email' };
+
+test('signs up, keeps the email in lower case, and signs in again', async () => {
+  const made = await ask('account', 'POST', { email: ' First@Example.com ', password: 'a long enough one' });
+  assert.equal(made.status, 201); assert.equal(made.body.email, 'first@example.com');
+  for (const word of ['HttpOnly', 'Secure', 'SameSite=Lax']) assert.match(made.set, new RegExp(word));
+  assert.equal((await ask('session', 'POST', { email: 'first@example.com', password: 'a long enough one' })).status, 200);
+});
+test('keeps neither the password nor the cookie as they are', async () => {
+  const cookie = await join('hash@example.com'), all = JSON.stringify([(await db.query('select * from users')).rows, (await db.query('select * from sessions')).rows]);
+  assert.ok(!all.includes('a long enough one') && !all.includes(cookie.split('=')[1]));
+});
+test('refuses a used email, a bad email and a short password', async () => {
+  await join('used@example.com');
+  assert.equal((await ask('account', 'POST', { email: 'USED@example.com', password: 'a long enough one' })).status, 409);
+  assert.equal((await ask('account', 'POST', { email: 'nope', password: 'a long enough one' })).body.error, 'bad-email');
+  assert.equal((await ask('account', 'POST', { email: 'ok@example.com', password: 'short' })).body.error, 'bad-password');
+});
+test('answers a wrong password and an unknown email alike', async () => {
+  await join('known@example.com');
+  const wrong = await ask('session', 'POST', { email: 'known@example.com', password: 'not the password' }), unknown = await ask('session', 'POST', { email: 'unknown@example.com', password: 'not the password' });
+  assert.deepEqual([wrong.status, wrong.body], [unknown.status, unknown.body]); assert.equal(wrong.status, 401);
+});
+test('stops guessing after ten tries', async () => {
+  await join('guess@example.com'); let last;
+  for (let x = 0; x < 11; x++) last = await ask('session', 'POST', { email: 'guess@example.com', password: `guess number ${x}` }, { from: '10.9.9.9' });
+  assert.equal(last.status, 429);
+});
+test('records, changes and removes an application', async () => {
+  const cookie = await join('apps@example.com'); assert.equal((await ask('applications', 'POST', one, { cookie })).status, 204);
+  let { body } = await ask('applications', 'GET', undefined, { cookie }); assert.equal(body.email, 'apps@example.com');
+  const [a] = body.applications; assert.equal(a.sentOn, body.today); assert.equal((Date.parse(a.followUpOn) - Date.parse(a.sentOn)) / 864e5, 7);
+  assert.equal((await ask('applications', 'PATCH', { slug: 'elm', status: 'Interview' }, { cookie })).status, 204);
+  ({ body } = await ask('applications', 'GET', undefined, { cookie })); assert.deepEqual([body.applications[0].status, body.applications[0].followUpOn], ['Interview', '']);
+  await ask('applications', 'DELETE', { slug: 'elm' }, { cookie }); assert.equal((await ask('applications', 'GET', undefined, { cookie })).body.applications.length, 0);
+});
+test('keeps people apart', async () => {
+  const mine = await join('mine@example.com'), other = await join('other@example.com'); await ask('applications', 'POST', one, { cookie: mine });
+  assert.equal((await ask('applications', 'PATCH', { slug: 'elm', status: 'Offer' }, { cookie: other })).status, 404); await ask('applications', 'DELETE', { slug: 'elm' }, { cookie: other });
+  assert.equal((await ask('applications', 'GET', undefined, { cookie: other })).body.applications.length, 0);
+  assert.equal((await ask('applications', 'GET', undefined, { cookie: mine })).body.applications[0].status, 'Applied');
+});
+test('brings in a browser list without changing what the account has', async () => {
+  const cookie = await join('import@example.com'); await ask('applications', 'POST', one, { cookie });
+  await ask('applications', 'POST', { applications: [{ ...one, status: 'Rejected', sentOn: '2026-01-01' }, { slug: 'stc', company: 'stc', source: 'LinkedIn jobs', status: 'Replied', sentOn: '2026-01-02', repliedOn: '2026-01-05' }] }, { cookie });
+  const { applications } = (await ask('applications', 'GET', undefined, { cookie })).body;
+  assert.deepEqual(applications.map(a => [a.slug, a.status, a.repliedOn]), [['stc', 'Replied', '2026-01-05'], ['elm', 'Applied', '']]);
+});
+test('refuses unknown values, signed-out changes and other sites', async () => {
+  const cookie = await join('strict@example.com');
+  assert.equal((await ask('applications', 'POST', { ...one, source: '<b>' }, { cookie })).status, 400);
+  assert.equal((await ask('applications', 'PATCH', { slug: 'elm', status: 'Hacked' }, { cookie })).status, 400);
+  assert.equal((await ask('applications', 'POST', one)).status, 401);
+  for (const origin of ['https://evil.test', 'null', '']) assert.equal((await ask('applications', 'POST', one, { cookie, origin })).status, 403);
+  assert.deepEqual((await ask('applications', 'GET')).body, { email: null });
+});
+test('signing out ends the session, and removing the account removes everything', async () => {
+  const cookie = await join('gone@example.com'); await ask('applications', 'POST', one, { cookie }); await ask('session', 'DELETE', undefined, { cookie });
+  assert.equal((await ask('applications', 'GET', undefined, { cookie })).body.email, null);
+  const again = (await ask('session', 'POST', { email: 'gone@example.com', password: 'a long enough one' })).cookie; assert.equal((await ask('account', 'DELETE', undefined, { cookie: again })).status, 204);
+  assert.equal((await db.query("select count(*)::int as n from applications a left join users u on u.id = a.user_id where u.id is null")).rows[0].n, 0);
+  assert.equal((await ask('session', 'POST', { email: 'gone@example.com', password: 'a long enough one' })).status, 401);
+});
+test('says it is down, and nothing more, when the database fails', async () => {
+  const broken = handlers(async () => { throw new Error('secret address'); }), log = console.error; console.error = () => {};
+  const r = await broken.applications.GET(new Request('https://map.test/api', { headers: { cookie: '__Host-wtw=x' } })); console.error = log;
+  assert.equal(r.status, 503); assert.deepEqual(await r.json(), { error: 'down' });
+});
