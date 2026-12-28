@@ -6,7 +6,7 @@ import { handlers } from '../handlers.js';
 import { move } from '../move.js';
 
 let api, db, ip = 0;
-before(async () => { db = new PGlite(); await db.exec(await readFile(new URL('../schema.sql', import.meta.url), 'utf8')); api = handlers(async (text, values) => (await db.query(text, values)).rows); });
+before(async () => { db = new PGlite(); await db.exec(await readFile(new URL('../schema.sql', import.meta.url), 'utf8')); api = handlers(async (text, values) => (await db.query(text, values)).rows, { elm: 'jobs@elm.test' }); });
 
 const PDF = new TextEncoder().encode('%PDF-1.7 a small test file');
 const form = ({ email, password, cv = PDF, name = 'My CV.pdf' }) => { const f = new FormData(); f.set('email', email); f.set('password', password); if (cv) f.set('cv', new Blob([cv]), name); return f; };
@@ -87,6 +87,15 @@ test('moves a tracker in, keeps two applications to one company, and can run aga
   const { applications } = (await ask('applications', 'GET', undefined, { cookie })).body;
   assert.deepEqual(applications.map(a => [a.id, a.slug, a.status, a.nextStep]), [['~a1', 'elm', 'Interview', 'Call'], ['~a2', 'elm', 'Bounced', 'Call'], ['~a4', null, 'Sent', 'Call']]);
   assert.ok(!JSON.stringify(await query('select * from applications', [])).match(/Private Person|private note/)); await assert.rejects(move(query, 'nobody@example.com', list, place));
+});
+test('gives one company address at a time, to someone who is signed in', async () => {
+  const get = async (slug, cookie) => { const r = await api.mailbox.GET(new Request(`https://map.test/api/mailbox?slug=${slug}`, { headers: { host: 'map.test', cookie: cookie ?? '' } })); return [r.status, (await r.json()).to]; }, cookie = await join('box@example.com');
+  assert.deepEqual([await get('elm'), await get('elm', cookie), await get('nowhere', cookie), await get('constructor', cookie)], [[401, undefined], [200, 'jobs@elm.test'], [200, null], [200, null]]);
+  for (let n = 0; n < 60; n++) await get('elm', cookie); assert.equal((await get('elm', cookie))[0], 429);
+});
+test('keeps where an email went and its subject', async () => {
+  const cookie = await join('sent@example.com'); await ask('applications', 'POST', { ...one, email: 'jobs@elm.test', subject: 'طلب توظيف' }, { cookie });
+  const [a] = (await ask('applications', 'GET', undefined, { cookie })).body.applications; assert.deepEqual([a.email, a.subject, a.source], ['jobs@elm.test', 'طلب توظيف', 'Email']);
 });
 test('refuses unknown values, signed-out changes and other sites', async () => {
   const cookie = await join('strict@example.com');

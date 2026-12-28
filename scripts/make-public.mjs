@@ -11,6 +11,10 @@ await rm(site, { recursive: true, force: true });
 await mkdir(to, { recursive: true });
 for (const name of await readdir(from)) if (!PRIVATE.has(name)) await cp(new URL(name, from), new URL(name, to), { recursive: true });
 for (const name of ['handlers.js', 'neon.js', 'passwords.js']) await cp(new URL(name, accounts), new URL(`lib/${name}`, site));
+// The addresses stay on the server: HR's own when the company published one, or else its general one.
+const contacts = JSON.parse(await readFile(new URL('contacts.json', from), 'utf8').catch(() => '{}'));
+const mailboxes = Object.fromEntries(Object.entries(contacts).map(([slug, c]) => [slug, (c.hr?.[0] ?? c.general?.[0])?.email]).filter(([, email]) => email));
+await writeFile(new URL('lib/mailboxes.js', site), `export default ${JSON.stringify(mailboxes)};\n`);
 await cp(new URL('api/', accounts), new URL('api/', site), { recursive: true });
 const { type, dependencies } = JSON.parse(await readFile(new URL('package.json', accounts), 'utf8'));
 await writeFile(new URL('package.json', site), JSON.stringify({ name: 'where-to-work-site', private: true, type, dependencies }, null, 2));
@@ -24,4 +28,4 @@ const headers = [
 const redirects = [{ source: '/map', destination: '/', permanent: false }];
 // The accounts run in Frankfurt, beside their database.
 await writeFile(new URL('vercel.json', site), JSON.stringify({ regions: ['fra1'], redirects, headers: [{ source: '/(.*)', headers }] }, null, 2));
-console.log('The public site is ready in site/.');
+console.log(`The public site is ready in site/, with ${Object.keys(mailboxes).length} company addresses kept on the server.`);

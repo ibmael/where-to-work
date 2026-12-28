@@ -42,11 +42,12 @@ const fits = request => { if (+(request.headers.get('content-length') ?? 0) > MA
 function application(a) {
   const slug = text(a?.slug, 200), company = text(a?.company, 300);
   if (!slug || !company || !SOURCES.includes(a.source)) throw new Refused(400, 'bad-request');
-  return { slug, company, source: a.source, status: STATUSES.includes(a.status) ? a.status : 'Applied', sent_on: day(a.sentOn), replied_on: day(a.repliedOn), follow_up_on: day(a.followUpOn) };
+  return { slug, company, source: a.source, email: text(a.email, 254) ?? '', subject: text(a.subject, 200) ?? '', status: STATUSES.includes(a.status) ? a.status : 'Applied', sent_on: day(a.sentOn), replied_on: day(a.repliedOn), follow_up_on: day(a.followUpOn) };
 }
 
-/** `query(sql, values)` resolves to rows; the same handlers run on Neon and on the local test database. */
-export function handlers(query) {
+/** `query(sql, values)` resolves to rows; the same handlers run on Neon and on the local test database.
+    `mailboxes` maps a company to the address it published for applicants. */
+export function handlers(query, mailboxes = {}) {
   /** Counts a try and refuses it when there were too many in the last quarter of an hour. */
   const limit = async (key, most) => {
     const [{ count }] = await query(`insert into attempts (key, count) values ($1, 1) on conflict (key) do update set
@@ -117,6 +118,14 @@ export function handlers(query) {
         return reply(204);
       },
     },
+    mailbox: {
+      /** One company at a time, for someone who is signed in and applying. The whole list is never given out. */
+      async GET(request) {
+        const user = await need(request), slug = new URL(request.url).searchParams.get('slug') ?? '';
+        await limit(`mailbox:${user.id}`, 60);
+        return reply(200, { to: Object.hasOwn(mailboxes, slug) ? mailboxes[slug] : null });
+      },
+    },
     applications: {
       /** Being signed out is a normal answer here: the map asks once for every visitor. */
       async GET(request) {
@@ -132,10 +141,10 @@ export function handlers(query) {
       async POST(request) {
         const user = await need(request), body = await bodyOf(request);
         if (body.applications !== undefined && !Array.isArray(body.applications)) throw new Refused(400, 'bad-request');
-        const list = [...new Map((body.applications ?? [{ slug: body.slug, company: body.company, source: body.source }]).slice(0, MAX_APPLICATIONS).map(application).map(a => [a.slug, a])).values()];
-        await query(`insert into applications (user_id, slug, company, source, status, sent_on, replied_on, follow_up_on)
-          select $1::bigint, slug, company, source, status, coalesce(sent_on, ${TODAY}), replied_on, case when status = 'Applied' then coalesce(follow_up_on, ${TODAY} + 7) end
-          from jsonb_to_recordset($2::jsonb) as a(slug text, company text, source text, status text, sent_on date, replied_on date, follow_up_on date)
+        const list = [...new Map((body.applications ?? [{ slug: body.slug, company: body.company, source: body.source, email: body.email, subject: body.subject }]).slice(0, MAX_APPLICATIONS).map(application).map(a => [a.slug, a])).values()];
+        await query(`insert into applications (user_id, slug, company, source, email, subject, status, sent_on, replied_on, follow_up_on)
+          select $1::bigint, slug, company, source, email, subject, status, coalesce(sent_on, ${TODAY}), replied_on, case when status = 'Applied' then coalesce(follow_up_on, ${TODAY} + 7) end
+          from jsonb_to_recordset($2::jsonb) as a(slug text, company text, source text, email text, subject text, status text, sent_on date, replied_on date, follow_up_on date)
           where (select count(*) from applications where user_id = $1::bigint) < ${MAX_APPLICATIONS}
           on conflict (user_id, slug) do nothing`, [user.id, JSON.stringify(list)]);
         return reply(204);

@@ -80,6 +80,7 @@ const effects = root => { const cv = document.createElement('canvas'); cv.classN
 /* Published company mailboxes, the owner's letter, and the owner's own mailbox behind the local API. Visitors get the careers pages only. */
 const letter = OWNER ? (await import('./letter.js').catch(() => import('./letter.example.js'))).letter : null;
 const contacts = await fetch(OWNER ? 'contacts.json' : 'careers.json').then(r => r.json()).catch(() => ({})), API = OWNER ? 'http://localhost:5080/api/v1/applications' : '';
+const pages = await fetch('linkedin.json').then(r => r.json()).catch(() => ({}));
 const mails = c => [...(contacts[c.slug]?.hr ?? []).map(m => ({ ...m, hr: true })), ...(contacts[c.slug]?.general ?? [])];
 const sender = OWNER && await fetch(API + '/sender').then(r => (r.ok ? r.json() : null)).catch(() => null);
 const sent = { all: JSON.parse(localStorage.getItem('wtw-sent') ?? '{}'), add(slug, to) { this.all[slug] = { to, at: new Date().toISOString() }; localStorage.setItem('wtw-sent', JSON.stringify(this.all)); } };
@@ -156,7 +157,7 @@ const designs = {
     input.oninput = () => { list = match(input.value); for (const x of [m, r]) x.getSource('p').setData(geo(list)); rows(); }; rows();
     return { maps: [m, r], pick };
   },
-  m: r => pro({ gl, $, esc, i, all, by, sectors, LOOK, match, photo, base, tint, aerial, make, ready, phone, effects, play, wait, morph, metres, calm, mails, hasSite, domain, contacts, letter, sender, sent, API, fc, ft })(r),
+  m: r => pro({ gl, $, esc, i, all, by, sectors, LOOK, match, photo, base, tint, aerial, make, ready, phone, effects, play, wait, morph, metres, calm, mails, hasSite, domain, contacts, pages, letter, sender, sent, API, fc, ft })(r),
 };
 const live = {}; window.live = live;
 async function show(id) {

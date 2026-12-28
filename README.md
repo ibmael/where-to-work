@@ -18,7 +18,7 @@ careers page, and see how to get to its door by metro, bus or car. In Arabic (RT
 
 The page has a second side that exists only on your own computer: it sends your CV from your own mailbox and shows who
 answered. `desk/owner.js` decides, and the public copy contains none of that data. Visitors get their own
-dashboard instead: they sign up with the email they apply with and their CV (PDF, up to 3 MB), and record where they applied (`accounts/`).
+dashboard instead: they sign up with the email they apply with and their CV (PDF, up to 3 MB), and send it to a company with a letter written from it (`accounts/`).
 `desk/cv-letter.js` writes their application from the words of that CV, in the browser. See [ROADMAP.md](ROADMAP.md) for what is not built.
 
 ## Where the data comes from
@@ -102,6 +102,9 @@ vercel deploy site --prod --project wheretowork-riyadh
 
 ## Limits of the public site
 
+- **Sending from the map.** With a Google client ID in `desk/google.js`, the letter and the CV leave from the visitor's own Gmail after Google asks them. Google calls this permission `gmail.send`; it cannot read mail, and nothing is kept on the server. Without the ID, or with another mail provider, their own mail opens with the letter in it and the CV downloads. To get the ID: in Google Cloud turn on the Gmail API, fill in the consent screen with the scope `gmail.send`, then create an OAuth client of type *Web application* with the site's address as an authorized JavaScript origin.
+- **Company addresses.** `make-public.mjs` puts one address for each company beside the API, never in the page. Someone who is signed in gets them one at a time.
+- **LinkedIn.** `desk/linkedin.json` holds the pages that companies link to from their own site. The others open LinkedIn's search.
 - **Moving your tracker.** `node --env-file=.env scripts/move-tracker.mjs <email>` copies the local tracker into your account. Changes do not travel back, and running it again puts the tracker's version over changes made on the site.
 - **Letters.** Some programs store Arabic in a PDF as scrambled shapes. Those lines are left out, and the visitor completes the letter.
 - **Accounts.** Emails are not verified and a lost password cannot be reset, because the site does not send mail yet.
