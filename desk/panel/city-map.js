@@ -102,6 +102,8 @@ export async function cityMap(app) {
 
   st.layers = [
     ...st.layers,
+    // the colour of the desert, seen until a photo arrives
+    { id: 'ground', type: 'background', paint: { 'background-color': '#75624d' } },
     {
       id: 'aerial',
       type: 'raster',

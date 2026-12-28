@@ -10,7 +10,7 @@ export function controls(app) {
 
   const setAerial = on => {
     state.photoOn = on;
-    for (const id of ['aerial', ...names.map(l => l.id)])
+    for (const id of ['ground', 'aerial', ...names.map(l => l.id)])
       map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
     $('[data-t=kind]', tools).innerHTML = i(on ? 'Map' : 'Satellite') + (on ? T('خريطة الشوارع') : T('صورة جوية'));
   };

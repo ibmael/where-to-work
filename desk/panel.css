@@ -2461,3 +2461,7 @@
   line-height: 1.7;
   vertical-align: middle;
 }
+/* The search box lights its whole frame, so the field inside it needs no second one. */
+#m .find input:focus-visible {
+  outline: 0;
+}
