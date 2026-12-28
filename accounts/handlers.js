@@ -1,6 +1,6 @@
 import { checkPassword, digest, hashPassword, newToken } from './passwords.js';
 
-const COOKIE = '__Host-wtw', DAYS = 30, MAX_APPLICATIONS = 2000, MAX_BODY = 400_000;
+const COOKIE = '__Host-wtw', DAYS = 30, MAX_APPLICATIONS = 2000, MAX_BODY = 400_000, MAX_CV = 3 * 1024 * 1024;
 const SOURCES = ['Company site', 'Email', 'LinkedIn jobs'];
 const STATUSES = ['Applied', 'Replied', 'Interview', 'Offer', 'Rejected'];
 const TODAY = "(now() at time zone 'Asia/Riyadh')::date";
@@ -26,6 +26,18 @@ function credentials({ email, password }) {
   if (typeof password !== 'string' || password.length < 8 || password.length > 200) throw new Refused(400, 'bad-password');
   return { email: address, password };
 }
+
+/** Takes PDF files only, by what is in them and not by what they are called. */
+function cv(bytes, name) {
+  if (!bytes.length) throw new Refused(400, 'no-cv');
+  if (bytes.length > MAX_CV) throw new Refused(413, 'big-cv');
+  if (bytes.subarray(0, 5).toString('latin1') !== '%PDF-') throw new Refused(400, 'not-pdf');
+  const clean = String(name ?? '').replace(/[\p{Cc}\p{Cf}\\/:*?"<>|]/gu, ' ').trim().slice(-120);
+  return { name: /\.pdf$/i.test(clean) ? clean : `${clean || 'CV'}.pdf`, data: bytes.toString('base64') };
+}
+
+/** Refuses a body that says it is far too large before reading it. */
+const fits = request => { if (+(request.headers.get('content-length') ?? 0) > MAX_CV + 20_000) throw new Refused(413, 'big-cv'); };
 
 function application(a) {
   const slug = text(a?.slug, 200), company = text(a?.company, 300);
@@ -74,15 +86,35 @@ export function handlers(query) {
     },
     account: {
       async POST(request) {
-        const { email, password } = credentials(await bodyOf(request));
+        fits(request);
+        const form = await request.formData().catch(() => { throw new Refused(400, 'bad-request'); }), sent = form.get('cv');
+        const { email, password } = credentials({ email: form.get('email'), password: form.get('password') });
+        if (!sent || typeof sent === 'string') throw new Refused(400, 'no-cv');
+        const file = cv(Buffer.from(await sent.arrayBuffer()), sent.name);
         await limit(`signup:${place(request)}`, 10);
-        const [user] = await query('insert into users (email, password) values ($1, $2) on conflict (email) do nothing returning id, email', [email, await hashPassword(password)]);
+        const [user] = await query(`with u as (insert into users (email, password) values ($1, $2) on conflict (email) do nothing returning id, email),
+          c as (insert into cvs (user_id, name, data) select id, $3, decode($4, 'base64') from u) select id, email from u`, [email, await hashPassword(password), file.name, file.data]);
         if (!user) throw new Refused(409, 'taken');
         return reply(201, { email: user.email }, await open(user.id));
       },
       async DELETE(request) {
         await query('delete from users where id = $1', [(await need(request)).id]);
         return reply(204, undefined, cookie('', 0));
+      },
+    },
+    cv: {
+      /** Only ever the visitor's own file. */
+      async GET(request) {
+        const [file] = await query(`select name, encode(data, 'base64') as data from cvs where user_id = $1`, [(await need(request)).id]);
+        if (!file) throw new Refused(404, 'no-cv');
+        return new Response(Buffer.from(file.data, 'base64'), { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(file.name).replace(/['()*]/g, c => `%${c.charCodeAt(0).toString(16)}`)}`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
+      },
+      async PUT(request) {
+        const user = await need(request); fits(request); await limit(`cv:${user.id}`, 20);
+        let name = ''; try { name = decodeURIComponent(request.headers.get('x-file-name') ?? ''); } catch { /* it gets a plain name */ }
+        const file = cv(Buffer.from(await request.arrayBuffer()), name);
+        await query(`insert into cvs (user_id, name, data) values ($1, $2, decode($3, 'base64')) on conflict (user_id) do update set name = excluded.name, data = excluded.data, updated_at = now()`, [user.id, file.name, file.data]);
+        return reply(204);
       },
     },
     applications: {
@@ -93,8 +125,8 @@ export function handlers(query) {
         const applications = await query(`select slug as id, slug, company, source, status, to_char(sent_on, 'YYYY-MM-DD') as "sentOn",
           coalesce(to_char(replied_on, 'YYYY-MM-DD'), '') as "repliedOn", coalesce(to_char(follow_up_on, 'YYYY-MM-DD'), '') as "followUpOn"
           from applications where user_id = $1 order by sent_on, slug`, [user.id]);
-        const [{ today }] = await query(`select to_char(${TODAY}, 'YYYY-MM-DD') as today`, []);
-        return reply(200, { email: user.email, today, applications });
+        const [{ today, cv: name }] = await query(`select to_char(${TODAY}, 'YYYY-MM-DD') as today, (select name from cvs where user_id = $1) as cv`, [user.id]);
+        return reply(200, { email: user.email, cv: name, today, applications });
       },
       /** Records one application, or brings in a list that was kept in the browser. What the account already has stays as it is. */
       async POST(request) {

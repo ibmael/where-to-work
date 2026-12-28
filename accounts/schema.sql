@@ -30,3 +30,11 @@ create table if not exists attempts (
   count integer not null,
   since timestamptz not null default now()
 );
+
+-- Kept apart from users, so that reading an account never carries the file with it.
+create table if not exists cvs (
+  user_id bigint primary key references users on delete cascade,
+  name text not null,
+  data bytea not null check (octet_length(data) <= 3145728),
+  updated_at timestamptz not null default now()
+);

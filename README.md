@@ -18,7 +18,8 @@ careers page, and see how to get to its door by metro, bus or car. In Arabic (RT
 
 The page has a second side that exists only on your own computer: it sends your CV from your own mailbox and shows who
 answered. `desk/owner.js` decides, and the public copy contains none of that data. Visitors get their own
-dashboard instead: they sign up with the email they apply with, and record where they applied (`accounts/`). See [ROADMAP.md](ROADMAP.md) for what is not built.
+dashboard instead: they sign up with the email they apply with and their CV (PDF, up to 3 MB), and record where they applied (`accounts/`).
+`desk/cv-letter.js` writes their application from the words of that CV, in the browser. See [ROADMAP.md](ROADMAP.md) for what is not built.
 
 ## Where the data comes from
 
@@ -101,6 +102,7 @@ vercel deploy site --prod --project wheretowork-riyadh
 
 ## Limits of the public site
 
+- **Letters.** Some programs store Arabic in a PDF as scrambled shapes. Those lines are left out, and the visitor completes the letter.
 - **Accounts.** Emails are not verified and a lost password cannot be reset, because the site does not send mail yet.
 - **Aerial photos.** Without a Mapbox token the map uses Esri World Imagery, which is fine for trying the
   project locally. **The live site still uses it.** A public site with real traffic needs its own licensed access, such as an ArcGIS key.

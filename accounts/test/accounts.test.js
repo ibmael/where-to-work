@@ -7,8 +7,10 @@ import { handlers } from '../handlers.js';
 let api, db, ip = 0;
 before(async () => { db = new PGlite(); await db.exec(await readFile(new URL('../schema.sql', import.meta.url), 'utf8')); api = handlers(async (text, values) => (await db.query(text, values)).rows); });
 
+const PDF = new TextEncoder().encode('%PDF-1.7 a small test file');
+const form = ({ email, password, cv = PDF, name = 'My CV.pdf' }) => { const f = new FormData(); f.set('email', email); f.set('password', password); if (cv) f.set('cv', new Blob([cv]), name); return f; };
 const ask = async (route, method, body, { cookie = '', origin = 'https://map.test', from = `10.0.0.${++ip}` } = {}) => {
-  const response = await api[route][method](new Request('https://map.test/api', { method, body: body && JSON.stringify(body), headers: { host: 'map.test', 'x-real-ip': from, cookie, ...(origin ? { origin } : {}) } }));
+  const response = await api[route][method](new Request('https://map.test/api', { method, body: route === 'account' && method === 'POST' ? form(body) : body instanceof Uint8Array ? body : body && JSON.stringify(body), headers: { host: 'map.test', 'x-real-ip': from, cookie, ...(origin ? { origin } : {}) } }));
   const raw = await response.text();
   return { status: response.status, body: raw ? JSON.parse(raw) : null, set: response.headers.get('set-cookie') ?? '', cookie: response.headers.get('set-cookie')?.split(';')[0] };
 };
@@ -30,6 +32,20 @@ test('refuses a used email, a bad email and a short password', async () => {
   assert.equal((await ask('account', 'POST', { email: 'USED@example.com', password: 'a long enough one' })).status, 409);
   assert.equal((await ask('account', 'POST', { email: 'nope', password: 'a long enough one' })).body.error, 'bad-email');
   assert.equal((await ask('account', 'POST', { email: 'ok@example.com', password: 'short' })).body.error, 'bad-password');
+});
+test('needs a real PDF of a fair size to sign up, and leaves no account without one', async () => {
+  const sign = async cv => (await ask('account', 'POST', { email: 'nocv@example.com', password: 'a long enough one', cv })).body.error, big = new Uint8Array(3 * 1024 * 1024 + 1); big.set(PDF);
+  assert.deepEqual([await sign(null), await sign(new Uint8Array()), await sign(new TextEncoder().encode('<html>')), await sign(big)], ['no-cv', 'no-cv', 'not-pdf', 'big-cv']);
+  assert.equal((await db.query("select 1 from users where email = 'nocv@example.com'")).rows.length, 0);
+});
+test('gives the CV back to its owner alone, and replaces it', async () => {
+  const cookie = await join('cv@example.com'), get = c => api.cv.GET(new Request('https://map.test/api', { headers: { cookie: c } }));
+  assert.equal((await ask('applications', 'GET', undefined, { cookie })).body.cv, 'My CV.pdf');
+  const file = await get(cookie); assert.deepEqual(new Uint8Array(await file.arrayBuffer()), PDF); assert.match(file.headers.get('content-disposition'), /^attachment/);
+  assert.equal((await get('')).status, 401);
+  assert.equal((await ask('cv', 'PUT', new TextEncoder().encode('%PDF-2 newer'), { cookie })).status, 204);
+  assert.equal(await (await get(cookie)).text(), '%PDF-2 newer'); assert.equal((await ask('applications', 'GET', undefined, { cookie })).body.cv, 'CV.pdf');
+  await ask('account', 'DELETE', undefined, { cookie }); assert.equal((await db.query('select count(*)::int as n from cvs c left join users u on u.id = c.user_id where u.id is null')).rows[0].n, 0);
 });
 test('answers a wrong password and an unknown email alike', async () => {
   await join('known@example.com');

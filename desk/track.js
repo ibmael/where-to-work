@@ -3,7 +3,7 @@ import { T, LANG } from './lang.js';
 import { deadline, left } from './badge.js';
 import { OWNER } from './owner.js';
 import * as mine from './mine.js';
-import { gate } from './account.js';
+import { gate, WHY } from './account.js';
 const FREE = new Set(['gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'live.com', 'icloud.com', 'linkedin.com']);
 const STATE = { Sent: T('مستني رد'), Applied: T('مستني رد'), Replied: T('ردّوا'), Interview: T('مقابلة'), Offer: T('عرض'), Rejected: T('رفض'), Bounced: T('ما وصلتش'), Drafted: T('لسه ما اتبعتش'), Skipped: T('اتشالت') };
 const words = t => (t ?? '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(w => w && !/^(co|company|ltd|llc|group|the|saudi|arabia|ksa|est|limited|شركة|مجموعة|مؤسسة)$/.test(w)).join(' ');
@@ -26,10 +26,10 @@ export async function tracker({ $, esc, i, all, by, mails, hasSite, domain, API,
   const CHANNEL = a => (/email/i.test(a.source) ? T('إيميل مباشر') : /connect/i.test(a.source) ? T('رسايل LinkedIn') : /linkedin jobs/i.test(a.source) ? T('وظايف LinkedIn') : /ats|company site/i.test(a.source) ? T('موقع الشركة') : T('مصادر تانية'));
   const TABS = { dash: [T('الملخص')], all: [T('الكل'), live], wait: [T('مستني رد'), waits], reply: [T('ردّوا'), answered], mail: [T('إيميلات'), a => live(a) && isMail(a)], due: [T('متابعة'), a => waits(a) && a.followUpOn && a.followUpOn <= data.today], bounce: [T('ما وصلتش'), a => a.status === 'Bounced'], jobs: [T('وظايف مفتوحة')] };
   if (!OWNER) for (const k of ['bounce', 'jobs']) delete TABS[k];
-  let tab = 'dash', q = '', limit = 60, opened = null, note = '', el = null, toMap = () => {}, entered = () => {}, reason = () => '', sure = false;
+  let tab = 'dash', q = '', limit = 60, opened = null, note = '', el = null, toMap = () => {}, entered = () => {}, reason = () => '', sure = false, cvNote = '';
   const enter = gate({ $, i, esc, play, entered: () => entered(), reason: () => reason() });
   /** Which account this is: the address the visitor's CV goes out from. */
-  const who = () => (OWNER ? '' : `<div class="who">${i('Mail')}<p><small>${T('بتقدّم بالإيميل ده')}</small><bdi dir="ltr">${esc(mine.account.email)}</bdi></p><button data-me="leave">${T('اخرج')}</button></div>`);
+  const who = () => (OWNER ? '' : `<div class="who"><div>${i('Mail')}<p><small>${T('بتقدّم بالإيميل ده')}</small><bdi dir="ltr">${esc(mine.account.email)}</bdi></p></div><div>${i('Paperclip')}<p><small role="status">${esc(cvNote) || T('وبالـCV ده')}</small><a href="/api/cv" download><bdi>${esc(mine.account.cv)}</bdi></a></p><label class="swap">${T('غيّره')}<input type="file" accept="application/pdf,.pdf" data-newcv aria-label="${T('غيّر الـCV')}"></label></div><button data-me="leave">${T('اخرج')}</button></div>`);
   const erase = () => `<button class="erase" data-me="erase">${sure ? T('اضغط تاني لمسح الحساب وكل اللي فيه') : T('امسح حسابي')}</button>`;
   const hit = t => !q || t.toLowerCase().includes(q.toLowerCase());
   const chip = a => `<u class="st ${a.status}">${STATE[a.status] ?? esc(a.status)}</u>`;
@@ -46,10 +46,11 @@ export async function tracker({ $, esc, i, all, by, mails, hasSite, domain, API,
     return `<div class="dash">${chart(a)}<div class="duo"><section><h2>${T('بعتنا لهم إيميل')} <b>${num(mail.length)}</b></h2><ul>${mail.slice(0, 40).map(person).join('')}</ul>${mail.length > 40 ? `<button class="rest" data-tab="mail">${T('كلهم')}</button>` : ''}</section><section><h2>${T('ردّوا علينا')} <b>${num(back.length)}</b></h2>${byMail || !OWNER ? '' : `<p class="fine">${T('كل الردود جت من التقديم على الوظايف. الإيميلات لسه محدش رد عليها.')}</p>`}<ul>${back.map(person).join('')}</ul></section></div></div>`; };
   const list = () => { if (tab === 'dash') return; const l = rows(); $('.tls', el).innerHTML = l.slice(0, limit).join('') || `<li class="none">${T('مفيش حاجة هنا')}</li>`; };
   /** With `again` the page was only read again, so a form that is being filled in stays as it is. */
-  const draw = (node, again) => { el = node; const out = !OWNER && !data && mine.account.email === null; el.closest('#m').classList.toggle('out', out); if (out) { if (!again || !$('form.gate', el)) enter(el); return; }
+  const draw = (node, again) => { el = node; const out = !OWNER && !data && mine.account.email === null, noCv = !OWNER && !!data && !mine.account.cv; el.closest('#m').classList.toggle('out', out || noCv); if (out || noCv) { if (!again || !$('form.gate', el)) (out ? enter.draw : enter.missing)(el); return; }
+    el.onchange = async e => { if (!e.target.matches('[data-newcv]') || !e.target.files[0]) return; $('.who small[role]', el).textContent = T('بنرفع الـCV…'); const no = await mine.putCv(e.target.files[0]); play(no ? 'no' : 'sent'); cvNote = no ? WHY[no] ?? T('ما اترفعش. جرّب تاني') : T('الـCV الجديد اتحفظ'); await refresh(true); draw(el); cvNote = ''; };
     if (!OWNER && !data) { el.innerHTML = `<div class="sheet"><h1>${T('الحسابات مش بترد')}</h1><p class="none">${T('الخريطة شغّالة عادي. الداشبورد محتاجة اتصال، جرّب كمان شوية.')}</p><button class="go" data-me="retry">${T('جرّب تاني')}</button></div>`; return; }
     if (!data) { el.innerHTML = `<div class="sheet"><h1>${T('المتابعة مش مربوطة')}</h1><p class="none">${T('شغّل الصفحة من scripts/start-desk.ps1 عشان تقرا فولدر البحث عن شغل.')}</p></div>`; return; }
-    if (!OWNER && !data.applications.length) { el.innerHTML = `${who()}<div class="sheet"><h1>${T('لسه ما سجّلتش تقديم')}</h1><p class="none">${T('افتح أي شركة قدّمت لها واضغط «قدّمت هنا». هتلاقي هنا مين مستني رد ومين رد عليك، وإمتى تتابع معاهم.')}</p>${erase()}</div>`; return; }
+    if (!OWNER && !data.applications.length) { el.innerHTML = `${who()}<div class="sheet"><h1>${T('لسه ما سجّلتش تقديم')}</h1><p class="none">${T('افتح أي شركة قدّمت لها واضغط «قدّم». هتلاقي هنا مين مستني رد ومين رد عليك، وإمتى تتابع معاهم.')}</p>${erase()}</div>`; return; }
     const a = data.applications.filter(live), n = f => a.filter(f).length, talks = data.applications.filter(x => ['Interview', 'Offer'].includes(x.status)), drafts = data.applications.filter(x => x.status === 'Drafted'), ready = data.positions.filter(p => p.decision === 'apply'), later = due();
     const by = new Map(); for (const x of a) { const k = by.get(CHANNEL(x)) ?? { sent: 0, back: 0, talk: 0 }; k.sent++; if (answered(x)) k.back++; if (['Interview', 'Offer'].includes(x.status)) k.talk++; by.set(CHANNEL(x), k); }
     el.innerHTML = `${who()}<div class="sheet"><div class="sum"><div><b>${num(n(isMail))}</b><span>${T('إيميل اتبعت')}</span></div><div><b>${num(a.length - n(isMail))}</b><span>${T('تقديم ورسايل')}</span></div><div><b>${num(n(waits))}</b><span>${T('مستنيين رد')}</span></div><div><b>${n(answered)}</b><span>${T('ردّوا، منهم {0} رفض', n(x => x.status === 'Rejected'))}</span></div><div class="hot"><b>${talks.length}</b><span>${T('مقابلات')}</span></div></div>
@@ -67,7 +68,7 @@ export async function tracker({ $, esc, i, all, by, mails, hasSite, domain, API,
     if (b.dataset.me) { const what = b.dataset.me; if (what === 'erase' && !sure) { sure = true; b.textContent = T('اضغط تاني لمسح الحساب وكل اللي فيه'); return; } b.disabled = true; sure = false;
       if (what !== 'retry' && !await (what === 'leave' ? mine.leave() : mine.erase())) { b.disabled = false; b.textContent = T('ما نفعش. جرّب تاني'); play('no'); return; }
       play(what === 'retry' ? 'again' : 'unsave'); tab = 'dash'; opened = null; await refresh(); return draw(el); }
-    if (!data || b.closest('form')) return;
+    if (!data || b.closest('form') || !mine.account.cv && !OWNER) return;
     if (b.dataset.drop) { b.disabled = true; const gone = await mine.drop(b.dataset.drop); play(gone ? 'unsave' : 'no'); note = gone ? '' : T('ما اتمسحتش. جرّب تاني'); if (gone) opened = null; await refresh(); return draw(el); }
     if (b.dataset.map) return toMap(by.get(b.dataset.map));
     if (b.dataset.tab || b.dataset.go) { tab = b.dataset.tab ?? b.dataset.go; limit = 60; note = ''; opened = b.dataset.id ?? null; if (opened) limit = Math.max(60, rows().findIndex(x => x.includes(`data-id="${opened}"`)) + 20); draw(el); return $('.tls .open', el)?.scrollIntoView({ block: 'nearest' }); }
