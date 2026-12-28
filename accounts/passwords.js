@@ -1,7 +1,10 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 
 const COST = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
-const derive = (password, salt) => new Promise((done, fail) => scrypt(password.normalize('NFKC'), salt, 32, COST, (error, key) => (error ? fail(error) : done(key))));
+const derive = (password, salt) =>
+  new Promise((done, fail) =>
+    scrypt(password.normalize('NFKC'), salt, 32, COST, (error, key) => (error ? fail(error) : done(key))),
+  );
 
 export const digest = text => createHash('sha256').update(text).digest('hex');
 export const newToken = () => randomBytes(32).toString('base64url');

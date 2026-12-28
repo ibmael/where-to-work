@@ -1,0 +1,14 @@
+# libraries, generated data, and projects with their own settings
+desk/lib/
+desk/icons.js
+desk/letter.js
+desk/sounds/
+*.json
+*.html
+*.md
+api/
+web/
+tools/
+site/
+test-results/
+playwright-report/

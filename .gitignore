@@ -18,3 +18,7 @@ desk/sounds/*/
 # built by scripts/make-public.mjs
 site/
 .vercel
+
+# test runs
+test-results/
+playwright-report/

@@ -100,6 +100,19 @@ node scripts/make-public.mjs
 vercel deploy site --prod --project wheretowork-riyadh
 ```
 
+## Checks
+
+```bash
+npm install
+npm install --prefix accounts
+npm run lint
+npm test
+npm test --prefix accounts
+```
+
+`npm test` opens the site in Chrome with Google, Gmail and the map servers replaced, so it never sends anything. The same checks
+run on GitHub after every push. [ARCHITECTURE.md](ARCHITECTURE.md) explains how the code is divided.
+
 ## Limits of the public site
 
 - **Sending from the map.** With a Google client ID in `desk/google.js`, the letter and the CV leave from the visitor's own Gmail after Google asks them. Google calls this permission `gmail.send`; it cannot read mail, and nothing is kept on the server. Without the ID, or with another mail provider, their own mail opens with the letter in it and they attach the CV themselves. To get the ID: in Google Cloud turn on the Gmail API, fill in the consent screen with the scope `gmail.send`, then create an OAuth client of type *Web application* with the site's address as an authorized JavaScript origin.
@@ -111,7 +124,7 @@ vercel deploy site --prod --project wheretowork-riyadh
 - **Aerial photos.** Without a Mapbox token the map uses Esri World Imagery, which is fine for trying the
   project locally. **The live site still uses it.** A public site with real traffic needs its own licensed access, such as an ArcGIS key.
 - **Driving routes.** The default is OSRM's public demo server, which is not meant for real traffic. Change
-  the address in `desk/pro.js` (or `WTW_ROUTING_URL` for `web/`) to your own OSRM server. A visitor's start point is sent to whichever server is set.
+  the address in `desk/panel/route.js` and in the `POLICY` of `scripts/make-public.mjs` (or `WTW_ROUTING_URL` for `web/`) to your own OSRM server. A visitor's start point is sent to whichever server is set.
 - **HTTPS.** Browsers only share a visitor's location with secure pages (and `localhost`).
 - **Mapbox mode is not fully tested.** The engine loads and a rejected token shows an error, but nobody has
   run the full map with a valid token yet.
@@ -171,3 +184,7 @@ The API tests create a temporary database and drop it afterwards.
 ## More
 
 [ARCHITECTURE.md](ARCHITECTURE.md) · [ROADMAP.md](ROADMAP.md) · [Task checklist](docs/TASKS.md)
+
+## Licence
+
+The code is under the [MIT licence](LICENSE). The data, map images and libraries keep the licences of their owners, listed above.

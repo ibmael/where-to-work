@@ -1,16 +1,29 @@
 # Roadmap
 
-| Phase | Scope | State |
-|---|---|---|
-| 1 | Backend foundation, database, company read APIs, map-ready shell | Done |
-| 2 | Company directory page, sorting, a way to confirm imported companies | Next |
-| 3 | Clustering, Mapbox tuning. User location, directions and live tracking are done | |
-| 4 | Register, login, logout, JWT, favourites, protected writes | |
-| 5 | Jobs with filters, application tracker | |
-| 6 | Accessibility and performance passes, end-to-end tests, deployment | |
+## Live
 
-## Rules for moving on
+- 818 companies on an aerial map, searched in Arabic and English, by field, email or careers page
+- The way there by metro, bus or car, with live following
+- Accounts with a CV, a letter written from it, and sending from the visitor's own Gmail
+- A dashboard: who was contacted, who answered, and who to follow up
+- Changing a password, and recovering one through Google
 
-- Builds and tests pass before the next phase starts.
+## Known limits
+
+- Google shows an "unverified app" warning before the first letter, and allows 100 people until it reviews the app
+- Password recovery does not cover addresses outside Google
+- Aerial photos and driving routes use free services that are not meant for heavy traffic
+- Nobody has checked the imported companies one by one
+
+## Next
+
+1. Google's review of the app
+2. A licensed source of aerial photos, and a routing server of our own
+3. A way for people to report a wrong company
+4. Tests on Safari and Firefox
+
+## Rules
+
 - No button ships before the feature behind it works.
-- Imported companies stay labelled as unconfirmed until someone checks them.
+- Company data that nobody checked stays labelled that way.
+- Checks pass before anything is published.
