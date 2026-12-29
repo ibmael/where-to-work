@@ -1,6 +1,6 @@
 /* The aerial map with the companies, the way and the visitor. */
 import { Camera, GeoJSONSource, Images, Layer, Map } from '@maplibre/maplibre-react-native';
-import { memo, useEffect, useMemo, useRef } from 'react';
+import { Component, memo, useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { fc, ft } from '../../desk/geo.js';
 import { circleAround } from '../../desk/trip-line.js';
@@ -54,13 +54,27 @@ const Companies = memo(function Companies({ all, picking }) {
   );
 });
 
+// The library closes the app when a source or a layer gets another id, so each of these has a key of its own:
+// without it, React would turn the metro line into the car's when the visitor changes between them.
 function Way({ state }) {
   if (state.by === 'car') {
     if (!state.car) return null;
     return (
-      <GeoJSONSource id="way" data={fc([line(state.car.line.points)])}>
-        <Layer id="way-edge" type="line" layout={round} paint={{ 'line-width': wide(1.7), 'line-color': C.on }} />
-        <Layer id="way-line" type="line" layout={round} paint={{ 'line-width': wide(1), 'line-color': C.act }} />
+      <GeoJSONSource key="way" id="way" data={fc([line(state.car.line.points)])}>
+        <Layer
+          id="way-edge"
+          beforeId="chosen-dot"
+          type="line"
+          layout={round}
+          paint={{ 'line-width': wide(1.7), 'line-color': C.on }}
+        />
+        <Layer
+          id="way-line"
+          beforeId="chosen-dot"
+          type="line"
+          layout={round}
+          paint={{ 'line-width': wide(1), 'line-color': C.act }}
+        />
       </GeoJSONSource>
     );
   }
@@ -69,9 +83,14 @@ function Way({ state }) {
   const rides = legs.filter(l => l.ride);
   return (
     <>
-      <GeoJSONSource id="legs" data={fc(legs.map(l => line(l.path, { ride: !!l.ride, color: l.ride?.c ?? '#fff' })))}>
+      <GeoJSONSource
+        key="legs"
+        id="legs"
+        data={fc(legs.map(l => line(l.path, { ride: !!l.ride, color: l.ride?.c ?? '#fff' })))}
+      >
         <Layer
           id="ride-edge"
+          beforeId="chosen-dot"
           type="line"
           filter={['get', 'ride']}
           layout={round}
@@ -79,6 +98,7 @@ function Way({ state }) {
         />
         <Layer
           id="ride-line"
+          beforeId="chosen-dot"
           type="line"
           filter={['get', 'ride']}
           layout={round}
@@ -86,6 +106,7 @@ function Way({ state }) {
         />
         <Layer
           id="walk-line"
+          beforeId="chosen-dot"
           type="line"
           filter={['!', ['get', 'ride']]}
           layout={round}
@@ -93,6 +114,7 @@ function Way({ state }) {
         />
       </GeoJSONSource>
       <GeoJSONSource
+        key="stops"
         id="stops"
         data={fc(
           rides.flatMap(l =>
@@ -102,6 +124,7 @@ function Way({ state }) {
       >
         <Layer
           id="stop-dots"
+          beforeId="chosen-dot"
           type="circle"
           paint={{
             'circle-color': '#fff',
@@ -112,6 +135,7 @@ function Way({ state }) {
         />
         <Layer
           id="stop-names"
+          beforeId="chosen-dot"
           type="symbol"
           filter={['!=', ['get', 'name'], '']}
           layout={{
@@ -172,6 +196,18 @@ const around = points => {
   return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)];
 };
 const ROOM = { top: 70, right: 60, bottom: 40, left: 60 };
+
+/** A map that breaks leaves its place empty. The list and the directions go on without it. */
+export class Safe extends Component {
+  state = { broken: false };
+  static getDerivedStateFromError = () => ({ broken: true });
+  componentDidCatch(e) {
+    console.error(`[map] ${e.message}`);
+  }
+  render() {
+    return this.state.broken ? null : this.props.children;
+  }
+}
 
 export function CityMap({ picking, onPicked }) {
   const { lang, all, state } = useTrip(),

@@ -121,5 +121,8 @@ adb('shell', 'wm', 'dismiss-keyguard');
 await wait(4);
 picture('9-arrived');
 await screens('english');
+const broken = adb('logcat', '-d').match(/\[map\] .*|FATAL EXCEPTION.*/g) ?? [];
+tell(`${broken.length ? 'FAIL' : 'ok  '} the map and the app never broke ${broken.join(' ')}`);
+if (broken.length) failed.push('broken');
 writeFileSync(`${OUT}/trip.txt`, log.join('\n') + '\n');
 if (failed.length) process.exit(1);

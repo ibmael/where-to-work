@@ -3,7 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { BackHandler, Keyboard, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CityMap } from './src/city-map';
+import { CityMap, Safe } from './src/city-map';
 import { List } from './src/list';
 import { loadSettings } from './src/settings';
 import { begin, close, fromHere, useTrip } from './src/trip';
@@ -46,7 +46,9 @@ function Screen() {
     <View style={[styles.all, { direction: rtl ? 'rtl' : 'ltr' }]}>
       <StatusBar style="light" />
       <View style={styles.map}>
-        <CityMap picking={picking} onPicked={() => setPicking(false)} />
+        <Safe>
+          <CityMap picking={picking} onPicked={() => setPicking(false)} />
+        </Safe>
         {!moving && !picking && !company && (
           <Square
             icon="LocateFixed"
