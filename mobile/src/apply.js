@@ -261,7 +261,7 @@ function Steps({ company }) {
     { pending } = settings,
     [ready, setReady] = useState(null),
     [turn, setTurn] = useState(0),
-    waiting = pending?.slug === company.slug,
+    waiting = pending?.slug === company.slug && !pending.again,
     writes = !!email && !!cv && !was && !waiting;
   useEffect(() => {
     if (!writes) return;

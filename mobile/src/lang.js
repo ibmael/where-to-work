@@ -86,6 +86,17 @@ export const MORE = {
   'الـCV وكل تقديماتك هيتمسحوا، ومش هيرجعوا.': 'Your CV and all your applications are deleted for good.',
   '{0} محتاجينك': '{0} need you',
   'خبّي كلمة السر': 'Hide the password',
+  'بعتّ تذكير {0}؟': 'Did you send the reminder to {0}?',
+  'قولنا عشان ما نفكّركش بيها قبل أسبوع': 'Tell us, so we do not remind you again for a week',
+  'عدّى أسبوع من غير رد. افتحها وابعتلهم تذكير': 'A week without an answer. Open it and send them a reminder',
+  'ابعت تذكير': 'Send a reminder',
+  'مفيش إيميل للشركة دي. كلّمهم من موقعهم أو LinkedIn، ودوس «تابعت معاهم».':
+    'There is no email for this company. Write to them on their site or LinkedIn, then press “I followed up”.',
+  'بعتّ التذكير؟': 'Did you send the reminder?',
+  'لو دوست إرسال في تطبيق الإيميل، هنفكّرك بيهم تاني بعد أسبوع لو ما ردّوش.':
+    'If you pressed send in the mail app, we will remind you again after a week if they have not answered.',
+  'أيوه، بعتّه': 'Yes, I sent it',
+  'لسه، ارجع للتذكير': 'Not yet, back to the reminder',
   الخريطة: 'Map',
   الكل: 'All',
   رجوع: 'Back',

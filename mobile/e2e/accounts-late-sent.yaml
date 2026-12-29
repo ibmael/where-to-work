@@ -1,0 +1,13 @@
+# Back from the mail app: the reminder left, so the company is not late any more.
+appId: com.ibmael.wheretowork
+---
+- extendedWaitUntil:
+    visible: { id: 'again-sent' }
+    timeout: 20000
+- takeScreenshot: 23-reminder-asked
+- tapOn: { id: 'again-sent' }
+- extendedWaitUntil:
+    notVisible: 'متابعة واحدة ميعادها جه'
+    timeout: 20000
+- waitForAnimationToEnd: { timeout: 4000 }
+- takeScreenshot: 24-reminded

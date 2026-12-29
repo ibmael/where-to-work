@@ -104,5 +104,5 @@ export const applied = slug => account.applications.find(a => a.slug === slug);
 export const urgent = () =>
   account.email
     ? account.applications.filter(a => ['Interview', 'Offer'].includes(a.status) || due(a, account.today)).length +
-      (settings.pending ? 1 : 0)
+      (settings.pending && !settings.pending.again ? 1 : 0)
     : 0;

@@ -1,8 +1,8 @@
 /* The letter to one company: written from the visitor's own CV, opened in their mail app with the CV attached, and recorded
    when they say it was sent. The app cannot send by itself, and does not ask for a way into their mail. */
 import { composeAsync, getClients } from 'expo-mail-composer';
-import { letter } from '../../desk/cv-letter.js';
-import { account, cvFile, mailbox, record } from './account.js';
+import { letter, reminder, writtenIn } from '../../desk/cv-letter.js';
+import { account, change, cvFile, mailbox, record } from './account.js';
 import { factsOfPdf, forgetLines } from './reader.js';
 import { cheer, setPending } from './screen.js';
 
@@ -30,9 +30,9 @@ export const draftOf = (facts, company, lang) =>
 export const keepDraft = (company, lang, draft) => drafts.set(key(company, lang), draft);
 
 /** Opens the mail app with everything in place. Resolves to '' or to the reason it did not open. */
-export async function openMail(company, { to, file, subject, body }) {
+export async function openMail(company, { to, file, subject, body }, more) {
   if (!getClients().length) return 'no-mail';
-  setPending({ slug: company.slug, name: company.name, to, subject });
+  setPending({ slug: company.slug, name: company.name, to, subject, ...more });
   try {
     await composeAsync({ recipients: [to], subject, body, attachments: [file.uri] });
     return '';
@@ -49,3 +49,19 @@ export async function sent(company, pending) {
   return true;
 }
 export const notSent = () => setPending(null);
+
+/** The second letter, to a company that has been silent for a week. `why` is 'cv' or 'to' when a part of it did not come. */
+export async function prepareAgain(a) {
+  mineOnly();
+  const [file, to] = await Promise.all([cvFile(), a.email || (a.slug ? mailbox(a.slug) : null)]);
+  if (to === null) return { why: 'none' };
+  if (!file || !to) return { why: file ? 'to' : 'cv' };
+  return { to, file, ...reminder(await factsOfPdf(file.uri), a, writtenIn(a.subject), account.email) };
+}
+export const openAgain = (a, mail) => openMail({ slug: a.slug, name: a.company }, mail, { again: a.id });
+/** It left: the next reminder is a week from now. */
+export async function sentAgain(a) {
+  if (!(await change(a.id, { followedUp: true }))) return false;
+  setPending(null);
+  return true;
+}

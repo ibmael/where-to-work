@@ -24,6 +24,13 @@ const { headers } = JSON.parse(await readFile(new URL('../site/vercel.json', imp
 const HEADERS = Object.fromEntries(headers[0].headers.map(({ key, value }) => [key, value]));
 const db = new PGlite();
 await db.exec(await readFile(new URL('../accounts/schema.sql', import.meta.url), 'utf8'));
+// for the tests: `kill -USR2` lets nine days pass, so that a company is late with its answer
+if (process.platform !== 'win32')
+  process.on('SIGUSR2', () =>
+    db
+      .exec('update applications set sent_on = sent_on - 9, follow_up_on = follow_up_on - 9')
+      .then(() => console.log('nine days')),
+  );
 const api = handlers(
   async (text, values) => (await db.query(text, values)).rows,
   (await import('../site/lib/mailboxes.js')).default,

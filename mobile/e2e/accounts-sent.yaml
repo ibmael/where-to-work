@@ -1,0 +1,14 @@
+# Back from the mail app: the visitor says that the letter left, and follows it.
+appId: com.ibmael.wheretowork
+---
+- extendedWaitUntil:
+    visible: { id: 'was-sent' }
+    timeout: 20000
+- takeScreenshot: 11-asked
+- tapOn: { id: 'was-sent' }
+- extendedWaitUntil:
+    visible: '.*Emdha.*|.*إمضاء.*'
+    timeout: 20000
+- waitForAnimationToEnd: { timeout: 5000 }
+- takeScreenshot: 12-recorded
+- tapOn: { id: 'back' }

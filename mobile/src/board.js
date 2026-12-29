@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { answered, byChannel, due, isMail, live, recordIn, twoWeeks, waits } from '../../desk/application-record.js';
 import { change, drop, refresh, useAccount } from './account';
+import { Again } from './again';
 import { Rise, still, to, useCount } from './motion';
 import { goTo, pick, useScreen } from './screen';
 import { settings } from './settings';
@@ -168,6 +169,7 @@ function Row({ a, open, onOpen, today }) {
               {a.email}
             </Say>
           )}
+          {due(a, today) && <Again a={a} />}
           <Say size={13} face="bold">
             {T('إيه اللي حصل؟')}
           </Say>
@@ -248,6 +250,8 @@ export function Board({ top, bottom }) {
     [tab, setTab] = useState('all'),
     [open, setOpen] = useState(null),
     [pulling, setPulling] = useState(false),
+    page = useRef(null),
+    tabsAt = useRef(0),
     a = useMemo(() => applications.filter(live), [applications]);
   useScreen();
   const TABS = [
@@ -282,7 +286,25 @@ export function Board({ top, bottom }) {
       </View>
     );
   const { pending } = settings,
-    asks = pending && companies.some(c => c.slug === pending.slug) && (
+    see = (id, row = null) => {
+      setTab(id);
+      setOpen(row);
+    },
+    /** From what needs the visitor to the row itself, which is under the chart. */
+    show = (id, row) => {
+      see(id, row);
+      page.current?.scrollToOffset({ offset: Math.max(0, tabsAt.current - 12), animated: !still.on });
+    },
+    again = pending?.again && a.find(x => x.id === pending.again && due(x, today)),
+    asks = again ? (
+      <Need
+        at={0}
+        icon="MailCheck"
+        name={T('بعتّ تذكير {0}؟', again.company)}
+        words={T('قولنا عشان ما نفكّركش بيها قبل أسبوع')}
+        onPress={() => show('due', again.id)}
+      />
+    ) : pending && !pending.again && companies.some(c => c.slug === pending.slug) ? (
       <Need
         at={0}
         icon="MailCheck"
@@ -290,7 +312,7 @@ export function Board({ top, bottom }) {
         words={T('قولنا عشان نسجّلها ونفكّرك تتابعها')}
         onPress={() => pick(pending.slug, 'cv')}
       />
-    );
+    ) : null;
   if (!a.length)
     return (
       <View style={[styles.all, styles.alone, room]}>
@@ -309,13 +331,10 @@ export function Board({ top, bottom }) {
     later = a.filter(x => due(x, today)),
     rows = a
       .filter(TABS.find(([id]) => id === tab)[2])
-      .sort((x, y) => (y.repliedOn || y.sentOn).localeCompare(x.repliedOn || x.sentOn)),
-    see = (id, row = null) => {
-      setTab(id);
-      setOpen(row);
-    };
+      .sort((x, y) => (y.repliedOn || y.sentOn).localeCompare(x.repliedOn || x.sentOn));
   return (
     <FlatList
+      ref={page}
       style={styles.all}
       contentContainerStyle={room}
       data={rows}
@@ -357,7 +376,7 @@ export function Board({ top, bottom }) {
                   icon="Sparkles"
                   name={x.company}
                   words={x.nextStep || (x.status === 'Offer' ? T('جالك عرض، ردّ عليهم') : T('جهّز للمقابلة'))}
-                  onPress={() => see('reply', x.id)}
+                  onPress={() => show('reply', x.id)}
                 />
               ))}
               {later.length > 0 && (
@@ -365,14 +384,14 @@ export function Board({ top, bottom }) {
                   at={talks.length}
                   icon="RefreshCw"
                   name={later.length === 1 ? T('متابعة واحدة ميعادها جه') : T('{0} متابعة ميعادها جه', later.length)}
-                  words={T('عدّى أسبوع. كلّمهم تاني وسجّل إنك تابعت')}
-                  onPress={() => see('due')}
+                  words={T('عدّى أسبوع من غير رد. افتحها وابعتلهم تذكير')}
+                  onPress={() => show('due', later.length === 1 ? later[0].id : null)}
                 />
               )}
             </View>
           )}
           <Fortnight list={a} today={today} />
-          <View style={styles.wide}>
+          <View style={styles.wide} onLayout={e => (tabsAt.current = e.nativeEvent.layout.y)}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
               {TABS.map(([id, name, f]) => (
                 <Chip

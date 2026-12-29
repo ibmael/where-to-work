@@ -157,3 +157,31 @@ export const letter = (f, company, lang, email) => {
     body: lines.filter(Boolean).join('\n\n'),
   };
 };
+
+/** A short second letter to a company that has not answered: when the first one left, and nothing that is not known. */
+export const reminder = (f, { company, subject, sentOn }, lang, email) => {
+  const day = sentOn
+      ? new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', {
+          dateStyle: 'long',
+          timeZone: 'UTC',
+        }).format(new Date(sentOn))
+      : '',
+    first = subject || (lang === 'ar' ? 'طلب توظيف' : 'Job application');
+  const lines =
+    lang === 'ar'
+      ? [
+          `السادة فريق ${company}،`,
+          'السلام عليكم ورحمة الله وبركاته،',
+          `تقدمت بطلب للعمل لديكم${day ? ` بتاريخ ${day}` : ''}، وأكتب إليكم لمتابعة الطلب.`,
+          'ما زال اهتمامي بالعمل معكم قائمًا، ومرفق سيرتي الذاتية مرة أخرى. وإن لم تكن هناك فرصة مناسبة الآن، فأقدّر إبلاغي بذلك.',
+          ['مع خالص التحية،', f.name, email, f.phone].filter(Boolean).join('\n'),
+        ]
+      : [
+          `Dear ${company} team,`,
+          `I applied for a role with you${day ? ` on ${day}` : ''}, and I am writing to follow up.`,
+          'I am still interested in working with you, and my CV is attached again. If there is no suitable role now, a short reply would still help me.',
+          ['Best regards,', f.name, email, f.phone].filter(Boolean).join('\n'),
+        ];
+  return { subject: /^re:/i.test(first) ? first : `Re: ${first}`, body: lines.join('\n\n') };
+};
+export const writtenIn = subject => (arabic(subject ?? '') ? 'ar' : 'en');

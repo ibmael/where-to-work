@@ -72,9 +72,22 @@ check(
   [...given].some(g => g.includes('tester-cv.pdf')) || opened.some(o => /SEND_MULTIPLE/.test(o) && /clip=/.test(o)),
   'the mail app was given the CV',
 );
-// back to the app, as from the list of recent apps
-adb('shell', 'monkey', '-p', 'com.ibmael.wheretowork', '-c', 'android.intent.category.LAUNCHER', '1');
-await wait(3);
+/** Back to the app, as from the list of recent apps. */
+const comeBack = async () => {
+  adb('shell', 'monkey', '-p', 'com.ibmael.wheretowork', '-c', 'android.intent.category.LAUNCHER', '1');
+  await wait(3);
+};
+await comeBack();
+await screens('accounts-sent');
+
+execFileSync('pkill', ['-USR2', '-f', 'site-local.mjs']);
+await wait(2);
+await screens('accounts-late');
+await wait(5);
+const letters = adb('logcat', '-d').match(/START u0 [^\n]*SEND_MULTIPLE[^\n]*clip=/g) ?? [];
+check(letters.length === 2, 'the reminder was handed to the mail app with the CV', `${letters.length} letters`);
+await comeBack();
+await screens('accounts-late-sent');
 await screens('accounts-back');
 
 // the same opening with its movement, for the eye

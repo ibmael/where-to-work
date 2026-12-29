@@ -214,3 +214,34 @@ test('refuses a file that is not a PDF, is empty or is too large', async () => {
   assert.equal(await files.choosePdf(), null);
   p.files.clear();
 });
+
+test('writes a reminder a week later, and counts the week again only when it was sent', async () => {
+  await join();
+  await app.record(EMDHA, 'Email', { to: 'jobs@emdha.test', subject: 'طلب توظيف' });
+  await db.query(
+    "update applications set sent_on = current_date - 9, follow_up_on = current_date - 2 where slug = 'emdha'",
+  );
+  await app.refresh();
+  assert.equal(app.urgent(), 1);
+  const mail = await letters.prepareAgain(app.applied('emdha'));
+  assert.equal(mail.to, 'jobs@emdha.test');
+  assert.equal(mail.subject, 'Re: طلب توظيف');
+  assert.match(mail.body, /السادة فريق Emdha/);
+  assert.equal(await letters.openAgain(app.applied('emdha'), mail), '');
+  assert.deepEqual(p.mails[0].attachments, [mail.file.uri]);
+  assert.equal(app.urgent(), 1, 'the same company is not counted twice');
+  p.online = false;
+  assert.equal(await letters.sentAgain(app.applied('emdha')), false);
+  assert.equal(settings.pending.again, 'emdha', 'the question stays when it could not be saved');
+  p.online = true;
+  assert.equal(await letters.sentAgain(app.applied('emdha')), true);
+  assert.equal(settings.pending, null);
+  assert.equal(app.urgent(), 0);
+  assert.equal(app.applied('emdha').status, 'Applied');
+});
+
+test('says when there is no address to remind', async () => {
+  await join();
+  await app.record({ slug: 'no-mail-here', name: 'Quiet' }, 'Company site');
+  assert.equal((await letters.prepareAgain(app.applied('no-mail-here'))).why, 'none');
+});
