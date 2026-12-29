@@ -100,7 +100,8 @@ await wait(2);
 picture('8-lock-screen');
 adb('shell', 'input', 'keyevent', '223');
 const end = await roads('foot', here, goal);
-await go(end.line.points.slice(0, -1), 10);
+// up to the last corner that is not yet at the door: nearer than 45 metres is an arrival
+await go(end.line.points.slice(0, end.line.points.findLastIndex(p => distanceBetween(p, goal) > 55) + 1), 10);
 await expectCard('close to the door', /الشركة|انعطف|م، /);
 stand(goal);
 for (let s = 0; s < 40 && card() !== ' | '; s++) {
