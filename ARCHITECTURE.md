@@ -36,6 +36,21 @@ later one it calls it through `app`, so that dependency is visible.
 **Slow work checks that it is still wanted.** `state.turn` changes with each company and `state.hand` each time the visitor moves
 the map. An animation or a request that finishes late compares them and stops.
 
+## The phone app: `mobile/`
+
+React Native with Expo. Files in `desk/` that know nothing about a page are used by both: `trip-*.js`, `company-list.js`, `english.js`
+and the data. They must stay free of `window`, `document` and `localStorage`.
+
+| File | Holds |
+|---|---|
+| `src/engine.js` | One trip from choosing the way to the door. It gets the voice, the clock and the plans from outside, so Node can test it |
+| `src/device.js` | The phone: its place, its voice, vibration, and the notification |
+| `src/trip.js` | Joins the two, and tells the screens when to draw |
+| `src/city-map.js`, `list.js`, `way.js` | The map, the companies, and the way there |
+
+**Positions move the trip, never a timer.** Android stops the timers of an app when the screen is off, but it keeps sending positions
+while the notification is shown.
+
 ## Accounts: `accounts/`
 
 `handlers.js` turns a `Request` into a `Response` and receives its database as a function. The same code runs on Neon in
