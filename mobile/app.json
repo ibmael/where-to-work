@@ -7,9 +7,7 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0f1214",
-    "platforms": [
-      "android"
-    ],
+    "platforms": ["android"],
     "android": {
       "package": "com.ibmael.wheretowork",
       "versionCode": 4,
@@ -42,11 +40,7 @@
         "expo-build-properties",
         {
           "android": {
-            "buildArchs": [
-              "arm64-v8a",
-              "armeabi-v7a",
-              "x86_64"
-            ],
+            "buildArchs": ["arm64-v8a", "armeabi-v7a", "x86_64"],
             "useLegacyPackaging": true
           }
         }
@@ -67,7 +61,14 @@
           "imageWidth": 220
         }
       ],
-      "@react-native-community/datetimepicker"
+      "./plugins/dark-pickers.js",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification.png",
+          "color": "#d6f74c"
+        }
+      ]
     ]
   }
 }

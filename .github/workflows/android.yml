@@ -66,7 +66,7 @@ jobs:
         id: built
         with:
           path: mobile/android/app/build/outputs/apk/release/app-release.apk
-          key: apk-${{ matrix.flow }}-${{ hashFiles('mobile/package-lock.json', 'mobile/*.js*', 'mobile/src/**', 'mobile/assets/**', 'desk/*.js*', '.github/workflows/android.yml') }}
+          key: apk-${{ matrix.flow }}-${{ hashFiles('mobile/package-lock.json', 'mobile/*.js*', 'mobile/src/**', 'mobile/assets/**', 'mobile/plugins/**', 'desk/*.js*', '.github/workflows/android.yml') }}
       - if: steps.built.outputs.cache-hit != 'true'
         run: |
           if [ ${{ matrix.flow }} = accounts ]; then sed -i "s#https://.*'#http://localhost:4340'#" src/site.js && cat src/site.js; fi
@@ -157,7 +157,7 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: mobile/android/app/build/outputs/apk/release/app-release.apk
-          key: apk-trip-${{ hashFiles('mobile/package-lock.json', 'mobile/*.js*', 'mobile/src/**', 'mobile/assets/**', 'desk/*.js*', '.github/workflows/android.yml') }}
+          key: apk-trip-${{ hashFiles('mobile/package-lock.json', 'mobile/*.js*', 'mobile/src/**', 'mobile/assets/**', 'mobile/plugins/**', 'desk/*.js*', '.github/workflows/android.yml') }}
           fail-on-cache-miss: true
       - env:
           GH_TOKEN: ${{ github.token }}
