@@ -6,12 +6,12 @@ appId: com.ibmael.wheretowork
     visible: { id: 'search' }
     timeout: 60000
 - takeScreenshot: 1-map
-- tapOn: { id: 'field-technology' }
+- tapOn: { id: 'field-business' }
 - waitForAnimationToEnd: { timeout: 4000 }
 - takeScreenshot: 2-field
+- tapOn: { id: 'field-business' }
 - tapOn: { id: 'search' }
 - inputText: 'Emdha'
-- tapOn: { id: 'field-technology' }
 - tapOn: { id: 'company-emdha' }
 - tapOn: { id: 'save' }
 - waitForAnimationToEnd: { timeout: 5000 }

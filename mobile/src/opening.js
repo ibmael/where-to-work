@@ -271,6 +271,6 @@ const styles = StyleSheet.create({
     backgroundColor: C.act,
   },
   words: { position: 'absolute', left: 24, right: 24, bottom: '11%' },
-  big: { textAlign: 'center', lineHeight: 50 },
+  big: { textAlign: 'center', marginVertical: -8 },
   count: { textAlign: 'center', marginTop: 10 },
 });

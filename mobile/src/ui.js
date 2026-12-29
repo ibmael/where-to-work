@@ -152,7 +152,10 @@ export function Say({ face = 'text', size = 15, color = C.ink, style, ...rest })
         {
           fontFamily: FACE[face],
           fontSize: size,
-          lineHeight: Math.round(size * 1.6),
+          // Android cuts what is outside the line, and the dots under ي in the title letters go deep: 1.9 is the least
+          ...(face === 'title'
+            ? { lineHeight: Math.round(size * 1.95), marginVertical: -Math.round(size * 0.17) }
+            : { lineHeight: Math.round(size * 1.6) }),
           color,
           textAlign: 'left', // Android turns it round by itself inside a right-to-left screen
           writingDirection: rtl ? 'rtl' : 'ltr',
