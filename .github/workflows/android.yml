@@ -53,19 +53,32 @@ jobs:
           restore-keys: gradle-
       - run: npm ci
       - run: npm test
-      - run: npx expo prebuild --platform android --no-install
+      # the same code gives the same app, so a change in the test alone does not build it again
+      - uses: actions/cache/restore@v4
+        id: built
+        with:
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          key: apk-${{ hashFiles('mobile/package-lock.json', 'mobile/*.js*', 'mobile/src/**', 'mobile/assets/**', 'desk/*.js*') }}
+      - if: steps.built.outputs.cache-hit != 'true'
+        run: npx expo prebuild --platform android --no-install
       - name: Build
+        if: steps.built.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
           mkdir -p e2e/out
           cd android && ./gradlew assembleRelease --no-daemon --build-cache 2>&1 | tee ../e2e/out/build.txt | tail -60
       - uses: actions/cache/save@v4
-        if: steps.gradle.outputs.cache-hit != 'true'
+        if: steps.gradle.outputs.cache-hit != 'true' && steps.built.outputs.cache-hit != 'true'
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: ${{ steps.gradle.outputs.cache-primary-key }}
+      - uses: actions/cache/save@v4
+        if: steps.built.outputs.cache-hit != 'true'
+        with:
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          key: ${{ steps.built.outputs.cache-primary-key }}
       - name: Hand over a trial file from a working branch
         if: github.ref != 'refs/heads/main'
         run: |
@@ -91,6 +104,7 @@ jobs:
           working-directory: mobile
           script: |
             adb install android/app/build/outputs/apk/release/app-release.apk
+            adb shell settings put global hide_error_dialogs 1
             adb logcat -c
             node e2e/trip.mjs > e2e/out/run.txt 2>&1; echo $? > e2e/out/code.txt; cat e2e/out/run.txt; adb logcat -d > e2e/out/logcat.txt; adb logcat -d --pid=$(adb shell pidof com.ibmael.wheretowork) > e2e/out/app.txt; adb exec-out screencap -p > e2e/out/last.png; (adb shell settings get secure location_mode; adb shell dumpsys package com.ibmael.wheretowork | grep -E 'permission.*(LOCATION|NOTIF)'; adb shell dumpsys activity activities | grep -i resumed; adb shell dumpsys location | head -150) > e2e/out/place.txt; exit $(cat e2e/out/code.txt)
       - name: Keep the pictures and the report on their own branch
