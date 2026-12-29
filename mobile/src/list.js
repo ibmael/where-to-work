@@ -8,6 +8,7 @@ import { C, FONT, Icon, Say, Square } from './ui';
 const ROW = 72;
 const Row = ({ company, rtl }) => (
   <Pressable
+    testID={`company-${company.slug}`}
     accessibilityRole="button"
     android_ripple={{ color: '#ffffff14' }}
     onPress={() => open(company.slug)}

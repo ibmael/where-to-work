@@ -99,7 +99,7 @@ export function Say({ face = 'text', size = 15, color = C.ink, style, ...rest })
           fontSize: size,
           lineHeight: Math.round(size * 1.6),
           color,
-          textAlign: rtl ? 'right' : 'left',
+          textAlign: 'left', // Android turns it round by itself inside a right-to-left screen
           writingDirection: rtl ? 'rtl' : 'ltr',
         },
         style,

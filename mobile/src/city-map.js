@@ -219,7 +219,7 @@ export function CityMap({ picking, onPicked }) {
         mapStyle={style}
         compass={false}
         logo={false}
-        attributionPosition={{ bottom: 6, left: 6 }}
+        attributionPosition={{ bottom: 28, left: 8 }}
         onPress={e => {
           if (!picking) return;
           fromPoint(e.nativeEvent.lngLat);

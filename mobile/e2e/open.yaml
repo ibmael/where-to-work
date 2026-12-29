@@ -11,7 +11,7 @@ appId: com.ibmael.wheretowork
 - tapOn: { id: 'search' }
 - inputText: 'Emdha'
 - takeScreenshot: 2-search
-- tapOn: 'Emdha.*خدمات.*|Emdha'
+- tapOn: { id: 'company-emdha' }
 - extendedWaitUntil:
     visible: { id: 'from-here' }
     timeout: 20000
@@ -19,8 +19,11 @@ appId: com.ibmael.wheretowork
 - tapOn: { id: 'from-here' }
 - tapOn: 'While using the app'
 - extendedWaitUntil:
-    visible: { id: 'start' }
+    visible: { id: 'transit' }
     timeout: 60000
+- scrollUntilVisible:
+    element: { id: 'start' }
+    timeout: 30000
 - waitForAnimationToEnd: { timeout: 8000 }
 - takeScreenshot: 4-ways
 - tapOn: { id: 'car' }
