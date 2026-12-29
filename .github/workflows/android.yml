@@ -66,6 +66,13 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: ${{ steps.gradle.outputs.cache-primary-key }}
+      - name: Hand over a trial file from a working branch
+        if: github.ref != 'refs/heads/main'
+        run: |
+          mkdir /tmp/apk && cp android/app/build/outputs/apk/release/app-release.apk /tmp/apk/WhereToWork.apk
+          cd /tmp/apk && git init -q && git checkout -qb android-trial-file && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Trial file of ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" android-trial-file
       - name: Free the emulator to use the graphics of the machine
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
