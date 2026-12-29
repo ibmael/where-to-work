@@ -1,18 +1,17 @@
 /* What the trip asks of the phone: its place, its voice, and the notification that keeps the trip alive with the screen off. */
-import {
+import { Location, LocationProfile, LocationProvider } from 'expo-location/next';
+import * as Speech from 'expo-speech';
+import { PermissionsAndroid, Platform, Vibration } from 'react-native';
+
+const {
   enableLocationServices,
   ensureBackgroundSessionStarted,
   getPosition,
   hasLocationServicesEnabled,
-  LocationProfile,
-  LocationProvider,
   setLocationProvider,
   stopBackgroundSession,
   watchPosition,
-} from 'expo-location/next';
-import * as Speech from 'expo-speech';
-import { PermissionsAndroid, Platform, Vibration } from 'react-native';
-
+} = Location;
 const { ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION, POST_NOTIFICATIONS } = PermissionsAndroid.PERMISSIONS;
 
 const OLD = 60_000;
@@ -53,7 +52,6 @@ async function firstPosition() {
 export async function whereAmI() {
   try {
     note('permission');
-    // asked through React Native: the request of expo-location never reached Android in the release build
     const answer = await PermissionsAndroid.requestMultiple([ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION]);
     note(`permission ${Object.values(answer)}`);
     if (answer[ACCESS_FINE_LOCATION] !== 'granted')

@@ -8,13 +8,14 @@ const FAKES = {
   'expo-location/next': `
     const p = globalThis.phone;
     export const LocationProfile = {};
-    export const hasLocationServicesEnabled = () => true, enableLocationServices = async () => true;
     export const LocationProvider = { Gms: () => 'gms', Android: () => 'android', Fallback: l => l.join() };
-    export const setLocationProvider = x => { p.provider = x; };
-    export const getPosition = () => p.position();
-    export const ensureBackgroundSessionStarted = async c => { if (p.busy-- > 0) throw new Error('stopping'); p.card = c; };
-    export const stopBackgroundSession = async () => { p.card = null; };
-    export const watchPosition = o => { p.watches.add(o); return { dispose: () => p.watches.delete(o) }; };`,
+    const setLocationProvider = x => { p.provider = x; };
+    const hasLocationServicesEnabled = () => true, enableLocationServices = async () => true;
+    const getPosition = () => p.position();
+    const ensureBackgroundSessionStarted = async c => { if (p.busy-- > 0) throw new Error('stopping'); p.card = c; };
+    const stopBackgroundSession = async () => { p.card = null; };
+    const watchPosition = o => { p.watches.add(o); return { dispose: () => p.watches.delete(o) }; };
+    export const Location = { setLocationProvider, hasLocationServicesEnabled, enableLocationServices, getPosition, ensureBackgroundSessionStarted, stopBackgroundSession, watchPosition };`,
   'expo-speech': `
     const p = globalThis.phone;
     export const getAvailableVoicesAsync = () => p.voices();
@@ -60,6 +61,22 @@ globalThis.fetch = async () => Promise.reject(new Error('offline'));
 const app = await import('../src/trip.js'),
   { say, hush } = await import('../src/device.js'),
   { state } = app.trip;
+
+/** Names that a file of the app imports, and names that the real library offers. */
+const names = text => text.split(',').flatMap(n => n.trim().split(/ as /).at(-1) || []);
+test('the real libraries have every name that the app asks for', () => {
+  const read = path => readFileSync(new URL(path, import.meta.url), 'utf8'),
+    device = read('../src/device.js'),
+    offered = code => [...code.matchAll(/export \{([^}]*)\}/g)].flatMap(m => names(m[1])),
+    real = '../node_modules/expo-location/build/next/';
+  const [, top] = device.match(/import \{([^}]*)\} from 'expo-location\/next'/),
+    [, inside] = device.match(/const \{([^}]*)\} = Location;/);
+  for (const n of names(top)) assert.ok(n === 'Location' || offered(read(`${real}index.js`)).includes(n), n);
+  for (const n of names(inside)) assert.ok(offered(read(`${real}Location.js`)).includes(n), n);
+  const speech = read('../node_modules/expo-speech/build/Speech.js');
+  for (const [, n] of device.matchAll(/Speech\.(\w+)\(/g))
+    assert.match(speech, new RegExp(`export .*function ${n}\\b`));
+});
 
 beforeEach(async () => {
   phone.provider = 'gms,android';
