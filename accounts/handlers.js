@@ -316,7 +316,7 @@ export function handlers(query, mailboxes = {}, prove = async () => null) {
               [user.id, slug],
             )
           : await query(
-              `update applications set status = $3::text, replied_on = case when $3::text <> 'Applied' then ${TODAY} end, follow_up_on = case when $3::text = 'Applied' then ${TODAY} + 7 end where user_id = $1 and slug = $2 returning slug`,
+              `update applications set status = $3::text, replied_on = case when $3::text <> 'Applied' then coalesce(replied_on, ${TODAY}) end, follow_up_on = case when $3::text = 'Applied' then ${TODAY} + 7 end where user_id = $1 and slug = $2 returning slug`,
               [user.id, slug, status],
             );
         if (!rows.length) throw new Refused(404, 'missing');

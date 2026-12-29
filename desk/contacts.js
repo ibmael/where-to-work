@@ -1,5 +1,6 @@
 /* Published company mailboxes, the owner's letter, and the owner's own mailbox behind the local API. Visitors get the careers pages only. */
 import { OWNER } from './owner.js';
+import { store } from './store.js';
 
 export const letter = OWNER ? (await import('./letter.js').catch(() => import('./letter.example.js'))).letter : null;
 export const contacts = await fetch(OWNER ? 'contacts.json' : 'careers.json')
@@ -27,9 +28,9 @@ export const sender =
     .then(r => (r.ok ? r.json() : null))
     .catch(() => null));
 export const sent = {
-  all: JSON.parse(localStorage.getItem('wtw-sent') ?? '{}'),
+  all: store('wtw-sent') ?? {},
   add(slug, to) {
     this.all[slug] = { to, at: new Date().toISOString() };
-    localStorage.setItem('wtw-sent', JSON.stringify(this.all));
+    store('wtw-sent', this.all);
   },
 };

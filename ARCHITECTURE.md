@@ -20,7 +20,8 @@ Plain JavaScript modules without a build step. `app.js` starts `panel/index.js`,
 | `panel/city-map.js`, `camera.js`, `controls.js` | The map, how it moves, and its buttons |
 | `panel/list.js`, `card.js`, `views.js` | The list, one company, and moving between views |
 | `panel/apply.js` | A visitor's letter: writing, sending, recording |
-| `panel/route.js`, `trip.js` | The way there, and following the visitor on it |
+| `panel/route.js`, `trip.js`, `follow.js` | The way there, its panel, and leading the visitor along it |
+| `trip-progress.js`, `trip-roads.js`, `trip-transit.js`, `voice.js` | Which leg the visitor is on, street routes, metro and bus plans, and the voice. The first three know nothing about the page |
 | `panel/owner-mail.js`, `owner-mail-many.js` | Sending from the owner's computer |
 | `dashboard/` | `record.js` reads an application, `view.js` draws, `tracker.js` acts |
 | `companies.js`, `contacts.js`, `basemap.js`, `geo.js`, `motion.js`, `dom.js` | Data and helpers that know nothing about the panel |

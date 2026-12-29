@@ -75,12 +75,40 @@ export function views(app) {
 
   track.onMap(c => pick(c));
 
+  /** The phone's own back button goes back inside the page before it leaves the page. */
+  let leaving = false;
+  if (history.state?.deep) history.replaceState(null, '');
+  const remember = deeper => {
+    if (deeper && !history.state?.deep) history.pushState({ deep: true }, '');
+    else if (!deeper && history.state?.deep && !leaving) {
+      leaving = true;
+      history.back();
+    }
+  };
+  addEventListener('popstate', () => {
+    const inside = root.dataset.view !== 'list';
+    if (leaving) {
+      leaving = false;
+      if (inside) remember(true);
+      return;
+    }
+    if (!inside || history.state?.deep) return;
+    // on the way, the first press stops the directions and keeps the company open
+    if (state.trip?.moving || state.hop?.moving) {
+      app.follow.halt();
+      app.goPane();
+      return remember(true);
+    }
+    back.onclick();
+  });
+
   const showView = v => {
     if (v === root.dataset.view && !views[v].hidden) return;
     const deeper = v !== 'list',
       cue = { list: 'back', post: 'post', track: 'follow' }[v];
     if (cue) sound.play(cue);
     root.dataset.view = v;
+    remember(deeper);
     root.classList.remove('tall');
     for (const [k, el] of Object.entries(views)) el.hidden = k !== v;
     back.hidden = !deeper;
@@ -127,7 +155,7 @@ export function views(app) {
     if (t === 'in' || t === 'out') map.easeTo({ zoom: map.getZoom() + (t === 'in' ? 1 : -1), duration: ms(350) });
     if (t === 'tilt') map.easeTo({ pitch: map.getPitch() > 20 ? 0 : 55, duration: ms(800) });
     if (t === 'me') {
-      state.me = state.me?.live ? state.me : null;
+      if (state.trip?.moving || state.hop?.moving) return app.follow.centre();
       locate().then(ok => ok && map.flyTo({ center: state.me.at, zoom: 15, duration: ms(1400) }));
     }
   };
@@ -140,6 +168,8 @@ export function views(app) {
       state.trip = null;
       return void planTrip();
     }
+    // a finger that slips on the map must not end the trip
+    if (state.trip?.moving || state.hop?.moving) return;
     const f = map.queryRenderedFeatures(e.point, { layers: ['n', 'p'] })[0];
     if (f) pick(by.get(f.properties.slug));
   });

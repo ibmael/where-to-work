@@ -52,6 +52,33 @@ const pill = (fill, edge, tail = 0) => {
   ];
 };
 
+/** The visitor on the move: an arrow that points the way they are going. */
+const arrow = () => {
+  const r = 3,
+    s = 44 * r,
+    cv = document.createElement('canvas');
+  cv.width = cv.height = s;
+  const g = cv.getContext('2d');
+  g.translate(s / 2, s / 2);
+  g.scale(r, r);
+  g.shadowColor = 'rgba(0,0,0,.4)';
+  g.shadowBlur = 4 * r;
+  g.beginPath();
+  g.moveTo(0, -17);
+  g.lineTo(13, 14);
+  g.lineTo(0, 7);
+  g.lineTo(-13, 14);
+  g.closePath();
+  g.lineJoin = 'round';
+  g.lineWidth = 6;
+  g.strokeStyle = '#fff';
+  g.stroke();
+  g.shadowColor = 'transparent';
+  g.fillStyle = '#2f7bff';
+  g.fill();
+  return [g.getImageData(0, 0, s, s), { pixelRatio: r }];
+};
+
 export async function cityMap(app) {
   const { past, root, stage, state } = app;
 
@@ -308,6 +335,22 @@ export async function cityMap(app) {
     type: 'circle',
     source: 'me',
     paint: { 'circle-color': '#2f7bff', 'circle-radius': 9, 'circle-stroke-color': '#fff', 'circle-stroke-width': 4 },
+  });
+
+  map.addImage('wtw-going', ...arrow());
+  map.addLayer({
+    id: 'facing',
+    type: 'symbol',
+    source: 'me',
+    filter: ['has', 'bearing'],
+    layout: {
+      'icon-image': 'wtw-going',
+      'icon-rotate': ['get', 'bearing'],
+      'icon-rotation-alignment': 'map',
+      'icon-pitch-alignment': 'map',
+      'icon-allow-overlap': true,
+      'icon-ignore-placement': true,
+    },
   });
 
   const paint = (id, o, time = 0) => {

@@ -7,6 +7,7 @@ import { card } from './card.js';
 import { cityMap } from './city-map.js';
 import { context } from './context.js';
 import { controls } from './controls.js';
+import { follow } from './follow.js';
 import { list } from './list.js';
 import { opening } from './opening.js';
 import { ownerMail } from './owner-mail.js';
@@ -46,6 +47,9 @@ const newState = () => ({
   planned: 0,
   watch: 0,
   lock: null,
+  /** When the satellites last answered, and the clock that watches for their silence. */
+  signal: null,
+  beat: 0,
 });
 
 /** Each part takes what the parts before it gave, and adds its own. A part that needs a later one reaches it through `app` when it is called. */
@@ -56,7 +60,7 @@ export async function panel(root) {
   add(shell(app));
   add(await cityMap(app));
   add({ wave: wave({ m: app.map, before: 'n', paint: app.paint }) });
-  for (const part of [controls, list, camera, card, apply, route, trip, ownerMail, ownerMailMany, views])
+  for (const part of [controls, list, camera, card, apply, route, follow, trip, ownerMail, ownerMailMany, views])
     add(part(app));
   await opening(app);
 }

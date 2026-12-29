@@ -21,7 +21,7 @@ export default defineConfig({
   },
   projects: [
     { name: 'laptop', use: { viewport: { width: 1280, height: 760 } } },
-    { name: 'phone', testMatch: /layout/, use: { ...devices['Pixel 7'] } },
+    { name: 'phone', testMatch: /layout|trip/, use: { ...devices['Pixel 7'] } },
   ],
   webServer: process.env.BASE_URL
     ? undefined

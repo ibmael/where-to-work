@@ -41,7 +41,7 @@ const POLICY = {
   'font-src': 'https://fonts.gstatic.com',
   'img-src': "'self' data: blob: https://server.arcgisonline.com https://tiles.openfreemap.org",
   'connect-src':
-    "'self' https://tiles.openfreemap.org https://server.arcgisonline.com https://router.project-osrm.org https://accounts.google.com/gsi/ https://openidconnect.googleapis.com https://gmail.googleapis.com",
+    "'self' https://tiles.openfreemap.org https://server.arcgisonline.com https://router.project-osrm.org https://routing.openstreetmap.de https://accounts.google.com/gsi/ https://openidconnect.googleapis.com https://gmail.googleapis.com",
   'frame-src': 'https://accounts.google.com/gsi/',
   'worker-src': "'self' blob:",
   'object-src': "'none'",

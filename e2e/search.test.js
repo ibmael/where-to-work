@@ -30,6 +30,14 @@ test('opens a company with its careers page, and goes back to the list', async (
   await expect(site.panel.locator('.market')).toBeVisible();
 });
 
+test('opens even when what the browser kept is broken', async ({ site, page }) => {
+  await page.addInitScript(() => {
+    for (const key of ['wtw-pro-saved', 'wtw-sent', 'wtw-pro-ride']) localStorage.setItem(key, '{broken');
+  });
+  await site.open();
+  await expect(site.panel.locator('.row').first()).toBeVisible();
+});
+
 test('keeps the open company when the language changes', async ({ site, page }) => {
   await site.open();
   await site.company(WITH);

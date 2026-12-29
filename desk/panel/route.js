@@ -5,7 +5,9 @@ import { fc, ft } from '../geo.js';
 import { T } from '../lang.js';
 import { calm, play } from '../motion.js';
 import { sound } from '../sound.js';
-import { circleAround, distanceBetween, locateOn, toLine } from '../trip-line.js';
+import { circleAround, distanceBetween, locateOn } from '../trip-line.js';
+import { tiny } from '../trip-progress.js';
+import { roads } from '../trip-roads.js';
 import { ACCENT, ms } from './shared.js';
 
 export function route(app) {
@@ -31,9 +33,22 @@ export function route(app) {
     if (had) map.easeTo({ center: state.company.at, zoom: 16.8, pitch: 55, duration: ms(900) });
   };
 
+  /** The visitor's dot, with an arrow when it is known which way they are going. */
+  const face = bearing =>
+    state.me &&
+    map
+      .getSource('me')
+      .setData(
+        fc([
+          ft(
+            { type: 'Point', coordinates: state.me.at },
+            Number.isFinite(bearing) ? { bearing: Math.round(bearing) } : {},
+          ),
+        ]),
+      );
   const setPlace = (fix, why) => {
     state.me = fix;
-    map.getSource('me').setData(fc([ft({ type: 'Point', coordinates: fix.at })]));
+    if (!why) face();
     map
       .getSource('area')
       .setData(
@@ -44,41 +59,41 @@ export function route(app) {
 
   const locate = () =>
     new Promise(ok => {
-      if (state.me) return ok(true);
+      if (!navigator.geolocation) {
+        state.locating = T('معرفناش نحدد مكانك. اختار نقطة على الخريطة');
+        if (state.company) app.goPane();
+        return ok(false);
+      }
       state.locating = T('بندوّر على مكانك…');
       if (state.company) app.goPane();
-      navigator.geolocation
-        ? navigator.geolocation.getCurrentPosition(
-            ({ coords: g }) => {
-              state.locating = '';
-              setPlace({ at: [g.longitude, g.latitude], accuracy: g.accuracy, live: true });
-              sound.play('found');
-              ok(true);
-            },
-            e => {
-              sound.play('no');
-              state.locating =
-                e.code === 1
-                  ? T('المتصفح رافض يدينا مكانك. اسمح له من إعدادات الموقع، أو اختار نقطة على الخريطة')
-                  : T('معرفناش نحدد مكانك. اختار نقطة على الخريطة');
-              if (state.company && state.tab === 'go') app.goPane();
-              else {
-                hint.textContent = state.locating;
-                hint.hidden = false;
-                setTimeout(() => (hint.hidden = true), 5000);
-              }
-              ok(false);
-            },
-            { enableHighAccuracy: true, timeout: 15000 },
-          )
-        : ok(false);
+      navigator.geolocation.getCurrentPosition(
+        ({ coords: g }) => {
+          state.locating = '';
+          setPlace({ at: [g.longitude, g.latitude], accuracy: g.accuracy, live: true });
+          sound.play('found');
+          ok(true);
+        },
+        e => {
+          sound.play('no');
+          state.locating =
+            e.code === 1
+              ? T('المتصفح رافض يدينا مكانك. اسمح له من إعدادات الموقع، أو اختار نقطة على الخريطة')
+              : T('معرفناش نحدد مكانك. اختار نقطة على الخريطة');
+          if (state.company && state.tab === 'go') app.goPane();
+          else {
+            hint.textContent = state.locating;
+            hint.hidden = false;
+            setTimeout(() => (hint.hidden = true), 5000);
+          }
+          ok(false);
+        },
+        { enableHighAccuracy: true, timeout: 15000 },
+      );
     });
 
   const stopTrip = () => {
-    if (state.watch) navigator.geolocation.clearWatch(state.watch);
-    state.watch = 0;
-    state.lock?.release().catch(() => {});
-    state.lock = null;
+    app.follow.halt();
+    for (const id of ['way0', 'way']) map.setPaintProperty(id, 'line-gradient', undefined);
     state.trip = null;
     state.hop = null;
     state.choosing = false;
@@ -160,10 +175,10 @@ export function route(app) {
   const planTrip = async () => {
     const c = state.company,
       mine = state.turn,
-      moving = state.trip?.moving;
+      moving = state.trip?.moving || state.hop?.moving;
     if (!state.me || !c) return;
     if (distanceBetween(state.me.at, c.at) > 300000) {
-      state.trip = { error: T('إنت بعيد عن الرياض، فمش هنقدر نرسم طريق') };
+      state.trip = { far: true, error: T('إنت بعيد عن الرياض، فمش هنقدر نرسم طريق') };
       state.hop = { options: [], on: 0 };
       return app.goPane();
     }
@@ -172,33 +187,54 @@ export function route(app) {
       state.hop = { options: transit(state.me.at, c.at), on: 0 };
       state.trip = { busy: true };
       app.goPane();
-      if (state.rideBy === 'transit') drawWay(true);
+      if (state.rideBy === 'transit') layOut(true);
     }
     try {
-      const j = await (
-        await fetch(
-          `https://router.project-osrm.org/route/v1/driving/${state.me.at.map(x => (+x).toFixed(6))};${c.at}?overview=full&geometries=geojson&steps=true`,
-        )
-      ).json();
-      if (mine !== state.turn || state.company !== c) return;
-      const r = j.routes[0],
-        line = toLine(r.geometry.coordinates),
-        k = r.distance ? line.length / r.distance : 1;
-      let at = 0;
-      const steps = r.legs[0].steps.map(s => {
-        const x = { at: at * k, type: s.maneuver.type, modifier: s.maneuver.modifier ?? '', road: s.name };
-        at += s.distance;
-        return x;
-      });
-      state.trip = { line, seconds: r.duration, steps, moving, held: state.trip?.held };
-      if (state.rideBy === 'car') drawWay(!moving);
+      const r = await roads('car', state.me.at, c.at);
+      if (mine !== state.turn || state.company !== c || !state.me) return;
+      // the visitor may have stopped, started or arrived while the answer was on its way
+      const was = state.trip;
+      if (was?.arrived) return;
+      state.trip = { ...r, moving: was?.moving, held: was?.held };
+      if (state.rideBy === 'car') drawWay(!was?.moving);
       app.goPane();
     } catch {
-      if (mine === state.turn && !moving) {
+      if (mine === state.turn && !state.trip?.moving && !state.trip?.arrived) {
         state.trip = { error: T('معرفناش نجيب طريق العربية دلوقتي. جرّب تاني') };
         app.goPane();
       }
     }
+  };
+
+  /** Puts a walk on real streets. Without an answer it stays a straight line, and the panel says where it leads. */
+  const pave = async (l, from) => {
+    if (l.ride || tiny(l)) return false;
+    const a = from ?? l.path[0],
+      b = l.path.at(-1),
+      r = await roads('foot', a, b).catch(() => null);
+    // paths that the map does not know make detours that nobody would walk
+    if (!r || (r.line.length > 1500 && r.line.length > distanceBetween(a, b) * 5)) return false;
+    Object.assign(l, {
+      path: r.line.points,
+      line: r.line,
+      road: { steps: r.steps },
+      walk: r.line.length,
+      minutes: r.seconds / 60,
+    });
+    return true;
+  };
+  /** Draws the chosen metro or bus trip, then its walks street by street. */
+  const layOut = async fresh => {
+    const hop = state.hop,
+      o = hop?.options[hop.on],
+      drawn = drawWay(fresh);
+    if (!o) return;
+    let paved = false;
+    for (const l of o.legs) if (!l.road && state.hop === hop) paved = (await pave(l)) || paved;
+    await drawn;
+    if (!paved || state.hop !== hop || hop.options[hop.on] !== o || state.rideBy === 'car') return;
+    drawWay();
+    app.goPane();
   };
 
   const trace = async time => {
@@ -220,16 +256,12 @@ export function route(app) {
 
   const remaining = () => {
     const on = locateOn(state.trip.line, state.me.at),
-      metresLeft = Math.max(0, state.trip.line.length - on.along),
-      next = state.trip.steps.find(
-        s => !['depart', 'new name', 'notification'].includes(s.type) && s.at > on.along + 8,
-      );
+      metresLeft = Math.max(0, state.trip.line.length - on.along);
     return {
       ...on,
       metresLeft,
       seconds: state.trip.line.length ? (state.trip.seconds * metresLeft) / state.trip.line.length : 0,
-      next: next && { ...next, metres: next.at - on.along },
     };
   };
-  return { leaveWay, setPlace, locate, stopTrip, colourOf, drawWay, planTrip, remaining };
+  return { leaveWay, setPlace, face, locate, stopTrip, colourOf, drawWay, planTrip, pave, layOut, remaining };
 }

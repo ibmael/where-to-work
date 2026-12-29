@@ -3,7 +3,7 @@
 ## Live
 
 - 818 companies on an aerial map, searched in Arabic and English, by field, email or careers page
-- The way there by metro, bus or car, with live following
+- The way there by metro, bus or car, led turn by turn to the door, with a voice
 - Accounts with a CV, a letter written from it, and sending from the visitor's own Gmail
 - A dashboard: who was contacted, who answered, and who to follow up
 - Changing a password, and recovering one through Google
@@ -17,10 +17,11 @@
 
 ## Next
 
-1. Google's review of the app
-2. A licensed source of aerial photos, and a routing server of our own
-3. A way for people to report a wrong company
-4. Tests on Safari and Firefox
+1. A phone app with React Native, which can keep leading the visitor while the screen is off
+2. Google's review of the app
+3. A licensed source of aerial photos, and a routing server of our own
+4. A way for people to report a wrong company
+5. Tests on Safari and Firefox
 
 ## Rules
 
