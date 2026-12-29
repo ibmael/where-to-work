@@ -9,6 +9,8 @@ desk/sounds/
 api/
 web/
 tools/
+mobile/android/
+mobile/.expo/
 site/
 test-results/
 playwright-report/

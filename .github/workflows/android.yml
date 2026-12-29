@@ -1,0 +1,96 @@
+name: Android app
+
+on:
+  push:
+    branches: [main, 'android-*']
+    paths:
+      [
+        'mobile/**',
+        'desk/trip-*.js',
+        'desk/company-list.js',
+        'desk/english.js',
+        'desk/snapshot.json',
+        'desk/transit.json',
+        '.github/workflows/android.yml',
+      ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Build the app and go a whole trip
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - run: npm ci
+      - run: npm test
+      - run: npx expo prebuild --platform android --no-install
+      - name: Build
+        run: |
+          set -o pipefail
+          mkdir -p e2e/out
+          cd android && ./gradlew assembleRelease --no-daemon 2>&1 | tee ../e2e/out/build.txt | tail -60
+      - name: Free the emulator to use the graphics of the machine
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: curl -fsSL https://get.maestro.mobile.dev | bash && echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Go a whole trip with the screen off
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          working-directory: mobile
+          script: |
+            adb install android/app/build/outputs/apk/release/app-release.apk
+            adb logcat -c
+            node e2e/trip.mjs > e2e/out/run.txt 2>&1; echo $? > e2e/out/code.txt; cat e2e/out/run.txt; adb logcat -d > e2e/out/logcat.txt; adb exec-out screencap -p > e2e/out/last.png; exit $(cat e2e/out/code.txt)
+      - name: Keep the pictures and the report on their own branch
+        if: always()
+        run: |
+          rm -rf /tmp/report && mkdir /tmp/report
+          find e2e/out ~/.maestro/tests -name '*.png' -exec cp {} /tmp/report/ \; 2>/dev/null || true
+          cp e2e/out/*.txt /tmp/report/ || true
+          tail -400 /tmp/report/build.txt > /tmp/report/build-end.txt && rm -f /tmp/report/build.txt || true
+          grep -E 'ReactNative|AndroidRuntime|wheretowork|ExpoLocation|FATAL' /tmp/report/logcat.txt | tail -400 > /tmp/report/app-log.txt || true
+          rm -f /tmp/report/logcat.txt
+          ls -la android/app/build/outputs/apk/release > /tmp/report/size.txt || true
+          cd /tmp/report && git init -q && git checkout -qb android-report && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Report of ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" android-report
+      - name: Offer the app
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./app.json').expo.version")
+          cp android/app/build/outputs/apk/release/app-release.apk "WhereToWork-$version.apk"
+          gh release view "android-v$version" > /dev/null 2>&1 || gh release create "android-v$version" --prerelease --title "WhereToWork for Android $version" --notes "First trial version: the map, the search, and directions that go on with the screen off."
+          gh release upload "android-v$version" "WhereToWork-$version.apk" --clobber

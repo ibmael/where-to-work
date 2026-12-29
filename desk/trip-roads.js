@@ -1,5 +1,6 @@
 /* Routes along real streets, from OSRM servers: one for cars and one for people on foot. */
 import { distanceBetween, toLine } from './trip-line.js';
+import { tiny } from './trip-progress.js';
 
 const SERVERS = {
   car: 'https://router.project-osrm.org/route/v1/driving/',
@@ -59,3 +60,20 @@ export function sideOf({ points }) {
     turn = (Math.atan2(x * v - y * u, x * u + y * v) * 180) / Math.PI;
   return Math.abs(turn) < 30 || Math.abs(turn) > 150 ? '' : turn > 0 ? 'left' : 'right';
 }
+/** Puts a walk on real streets. Without an answer it stays a straight line, and the panel says where it leads. */
+export const pave = async (l, from) => {
+  if (l.ride || tiny(l)) return false;
+  const a = from ?? l.path[0],
+    b = l.path.at(-1),
+    r = await roads('foot', a, b).catch(() => null);
+  // paths that the map does not know make detours that nobody would walk
+  if (!r || (r.line.length > 1500 && r.line.length > distanceBetween(a, b) * 5)) return false;
+  Object.assign(l, {
+    path: r.line.points,
+    line: r.line,
+    road: { steps: r.steps },
+    walk: r.line.length,
+    minutes: r.seconds / 60,
+  });
+  return true;
+};

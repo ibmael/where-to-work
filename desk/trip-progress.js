@@ -56,3 +56,9 @@ export function progress(legs, x, at) {
     boarded: !!leg.ride && on.along > 150 && on.offset < 150,
   };
 }
+/** What is left of a way by car. */
+export function leftOf(trip, at) {
+  const on = locateOn(trip.line, at),
+    metresLeft = Math.max(0, trip.line.length - on.along);
+  return { ...on, metresLeft, seconds: trip.line.length ? (trip.seconds * metresLeft) / trip.line.length : 0 };
+}

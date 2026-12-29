@@ -12,6 +12,8 @@ export default [
       'web/',
       'api/',
       'tools/',
+      'mobile/android/',
+      'mobile/.expo/',
       'test-results/',
       'playwright-report/',
     ],
@@ -30,6 +32,13 @@ export default [
   {
     files: ['accounts/**/*.js', 'scripts/**/*.mjs', 'e2e/**/*.js', '*.js'],
     languageOptions: { globals: globals.node },
+  },
+  {
+    files: ['mobile/**/*.{js,mjs}'],
+    languageOptions: {
+      globals: { ...globals.browser, ...globals.node },
+      parserOptions: { ecmaFeatures: { jsx: true } },
+    },
   },
   { files: ['e2e/**/*.js'], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
 ];

@@ -1,0 +1,17 @@
+# dependencies
+node_modules/
+
+# made by the emulator test
+/e2e/out/
+
+# Expo
+.expo/
+dist/
+
+# signing keys
+*.jks
+*.keystore
+
+# made by `npx expo prebuild`
+/android
+/ios
