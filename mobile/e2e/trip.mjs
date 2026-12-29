@@ -1,6 +1,6 @@
 // Goes a whole trip on an emulator with the screen off, and reads the lock-screen notification at every part of it.
 // Run it from the mobile folder with an emulator open, the app installed, and Maestro in the PATH.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { readCompanies } from '../../desk/company-list.js';
 import { distanceBetween } from '../../desk/trip-line.js';
@@ -64,10 +64,18 @@ const expectCard = async (name, pattern, seconds = 25) => {
 const picture = name =>
   writeFileSync(`${OUT}/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 5e7 }));
 
+/** The screens, while positions go on arriving. */
+const screens = flow =>
+  new Promise((ok, fail) =>
+    spawn('maestro', ['test', '--test-output-dir', OUT, `e2e/${flow}.yaml`], { stdio: 'inherit' }).on('exit', code =>
+      code ? fail(new Error(`${flow}.yaml failed`)) : ok(),
+    ),
+  );
+
 stand(HOME);
 const beat = setInterval(() => stand(here), 2000);
 try {
-  run('maestro', 'test', '--test-output-dir', OUT, 'e2e/open.yaml');
+  await screens('open');
 } finally {
   clearInterval(beat);
 }
@@ -112,6 +120,6 @@ adb('shell', 'input', 'keyevent', '224');
 adb('shell', 'wm', 'dismiss-keyguard');
 await wait(4);
 picture('9-arrived');
-run('maestro', 'test', '--test-output-dir', OUT, 'e2e/english.yaml');
+await screens('english');
 writeFileSync(`${OUT}/trip.txt`, log.join('\n') + '\n');
 if (failed.length) process.exit(1);

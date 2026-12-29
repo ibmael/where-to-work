@@ -92,7 +92,7 @@ jobs:
           script: |
             adb install android/app/build/outputs/apk/release/app-release.apk
             adb logcat -c
-            node e2e/trip.mjs > e2e/out/run.txt 2>&1; echo $? > e2e/out/code.txt; cat e2e/out/run.txt; adb logcat -d > e2e/out/logcat.txt; adb exec-out screencap -p > e2e/out/last.png; exit $(cat e2e/out/code.txt)
+            node e2e/trip.mjs > e2e/out/run.txt 2>&1; echo $? > e2e/out/code.txt; cat e2e/out/run.txt; adb logcat -d > e2e/out/logcat.txt; adb logcat -d --pid=$(adb shell pidof com.ibmael.wheretowork) > e2e/out/app.txt; adb exec-out screencap -p > e2e/out/last.png; exit $(cat e2e/out/code.txt)
       - name: Keep the pictures and the report on their own branch
         if: always()
         run: |
@@ -100,7 +100,7 @@ jobs:
           find e2e/out ~/.maestro/tests -name '*.png' -exec cp {} /tmp/report/ \; 2>/dev/null || true
           cp e2e/out/*.txt /tmp/report/ || true
           tail -400 /tmp/report/build.txt > /tmp/report/build-end.txt && rm -f /tmp/report/build.txt || true
-          grep -E 'ReactNative|AndroidRuntime|wheretowork|ExpoLocation|FATAL' /tmp/report/logcat.txt | tail -400 > /tmp/report/app-log.txt || true
+          grep -vi maestro /tmp/report/logcat.txt | grep -E 'AndroidRuntime|wheretowork|ExpoLocation|FATAL|Permission|TextToSpeech' | tail -400 > /tmp/report/app-log.txt || true
           rm -f /tmp/report/logcat.txt
           ls -la android/app/build/outputs/apk/release > /tmp/report/size.txt || true
           cd /tmp/report && git init -q && git checkout -qb android-report && git add -A

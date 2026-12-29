@@ -17,7 +17,7 @@ appId: com.ibmael.wheretowork
     timeout: 20000
 - takeScreenshot: 3-company
 - tapOn: { id: 'from-here' }
-- tapOn: 'While using the app'
+- tapOn: { text: '(?i)while using the app', optional: true }
 - extendedWaitUntil:
     visible: { id: 'transit' }
     timeout: 60000
