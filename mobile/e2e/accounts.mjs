@@ -1,7 +1,8 @@
 // Signs up, applies and follows up on an emulator, against a server on this machine. No letter is ever sent: the mail app of the
 // emulator has no account, and it is only checked that it was given the CV.
-import { execFileSync, spawn } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { promisify } from 'node:util';
 
 const OUT = 'e2e/out';
 mkdirSync(OUT, { recursive: true });
@@ -45,25 +46,35 @@ adb(
 );
 adb('reverse', 'tcp:4340', 'tcp:4340');
 
+// Gmail without an account leaves its writing page at once, and Android takes the permission back: so it is watched all along
+const given = new Set();
+let watching = true;
+const watch = (async () => {
+  const read = promisify(execFile);
+  while (watching) {
+    const { stdout } = await read('adb', ['shell', 'dumpsys', 'activity', 'permissions'], { maxBuffer: 5e7 }).catch(
+      () => ({ stdout: '' }),
+    );
+    for (const [line] of stdout.matchAll(/[^\n]*com\.ibmael\.wheretowork\.MailComposer[^\n]*/g)) given.add(line.trim());
+    await wait(0.15);
+  }
+})();
 await screens('accounts');
 await wait(6);
+watching = false;
+await watch;
 picture('10-mail');
 const front = adb('shell', 'dumpsys', 'activity', 'activities').match(/ResumedActivity[^\n]*/)?.[0] ?? '',
-  given = adb('shell', 'dumpsys', 'activity', 'permissions').match(/content:\/\/com\.ibmael\.wheretowork\S*/g) ?? [];
+  opened = adb('logcat', '-d').match(/START u0 [^\n]*(SEND_MULTIPLE|CHOOSER)[^\n]*/g) ?? [];
+console.log([...given, ...opened].join('\n'));
 check(!front.includes('com.ibmael'), 'another app is in front for the letter', front);
 check(
-  given.some(g => g.includes('tester-cv.pdf')),
-  'the mail app may read the CV',
-  given.join(' '),
+  [...given].some(g => g.includes('tester-cv.pdf')) || opened.some(o => /SEND_MULTIPLE/.test(o) && /clip=/.test(o)),
+  'the mail app was given the CV',
 );
-for (
-  let n = 0;
-  n < 5 && !/ResumedActivity[^\n]*com\.ibmael/.test(adb('shell', 'dumpsys', 'activity', 'activities'));
-  n++
-) {
-  adb('shell', 'input', 'keyevent', 'BACK');
-  await wait(2);
-}
+// back to the app, as from the list of recent apps
+adb('shell', 'monkey', '-p', 'com.ibmael.wheretowork', '-c', 'android.intent.category.LAUNCHER', '1');
+await wait(3);
 await screens('accounts-back');
 
 // the same opening with its movement, for the eye
