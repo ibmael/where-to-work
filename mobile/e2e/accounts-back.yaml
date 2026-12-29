@@ -7,8 +7,7 @@ appId: com.ibmael.wheretowork
     timeout: 20000
 - waitForAnimationToEnd: { timeout: 4000 }
 - takeScreenshot: 13-board
-- scrollUntilVisible: { element: { id: 'row-emdha' }, centerElement: true }
-- tapOn: { id: 'row-emdha' }
+# the company is still open from the reminder
 - scrollUntilVisible: { element: { id: 'set-Interview' }, centerElement: true }
 - tapOn: { id: 'set-Interview' }
 - waitForAnimationToEnd: { timeout: 6000 }
