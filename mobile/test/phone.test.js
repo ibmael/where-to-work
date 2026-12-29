@@ -7,14 +7,12 @@ import { beforeEach, test } from 'node:test';
 const FAKES = {
   'expo-location/next': `
     const p = globalThis.phone;
-    export const LocationAccuracy = { FULL: 'full' }, LocationProfile = {};
-    export const requestForegroundPermissions = async () => ({ granted: true, accuracy: 'full' });
-    export const requestNotificationPermissions = () => p.notes();
+    export const LocationProfile = {};
     export const hasLocationServicesEnabled = () => true, enableLocationServices = async () => true;
     export const LocationProvider = { Gms: () => 'gms', Android: () => 'android', Fallback: l => l.join() };
     export const setLocationProvider = x => { p.provider = x; };
     export const getPosition = () => p.position();
-    export const ensureBackgroundSessionStarted = async c => { p.card = c; };
+    export const ensureBackgroundSessionStarted = async c => { if (p.busy-- > 0) throw new Error('stopping'); p.card = c; };
     export const stopBackgroundSession = async () => { p.card = null; };
     export const watchPosition = o => { p.watches.add(o); return { dispose: () => p.watches.delete(o) }; };`,
   'expo-speech': `
@@ -22,7 +20,14 @@ const FAKES = {
     export const getAvailableVoicesAsync = () => p.voices();
     export const stop = () => p.spoken.push('STOP');
     export const speak = (words, o) => { p.spoken.push(words); p.last = o; };`,
-  'react-native': 'export const Vibration = { vibrate() {} };',
+  'react-native': `
+    const p = globalThis.phone;
+    export const Vibration = { vibrate() {} }, Platform = { Version: 35 };
+    export const PermissionsAndroid = {
+      PERMISSIONS: { ACCESS_COARSE_LOCATION: 'coarse', ACCESS_FINE_LOCATION: 'fine', POST_NOTIFICATIONS: 'notes' },
+      requestMultiple: () => p.allow(),
+      request: () => p.notes(),
+    };`,
   '@react-native-async-storage/async-storage': 'export default { getItem: async () => null, setItem: async () => {} };',
 };
 registerHooks({
@@ -65,7 +70,9 @@ beforeEach(async () => {
   Object.assign(phone, {
     spoken: [],
     position: async () => here(),
-    notes: async () => ({ granted: true }),
+    busy: 0,
+    allow: async () => ({ fine: 'granted', coarse: 'granted' }),
+    notes: async () => 'granted',
     voices: async () => [{ language: 'ar' }],
   });
 });
@@ -96,13 +103,33 @@ test('a trip stopped at the permission question does not start after it', async 
   const first = app.start();
   await rest();
   app.stop();
-  phone.notes = async () => ({ granted: true });
+  phone.notes = async () => 'granted';
   await app.start();
-  answer.ok({ granted: true });
+  answer.ok('granted');
   await first;
   assert.equal(phone.watches.size, 1, 'the second trip only');
   app.stop();
   assert.equal(phone.watches.size, 0);
+});
+
+test('says why there is no place, and lets the visitor try again', async () => {
+  app.open('emdha');
+  for (const [allow, why] of [
+    [async () => ({ fine: 'denied', coarse: 'denied' }), 'refused'],
+    [async () => ({ fine: 'denied', coarse: 'granted' }), 'rough'],
+    [() => Promise.reject(new Error('broken')), 'silent'],
+  ]) {
+    phone.allow = allow;
+    await app.fromHere();
+    assert.deepEqual([app.ui.why, app.ui.finding], [why, false]);
+  }
+});
+
+test('starts again right after a stop, while the phone is still closing the last trip', async () => {
+  await ready();
+  phone.busy = 1;
+  await app.start();
+  assert.deepEqual([app.ui.warning, !!phone.card, phone.watches.size], ['', true, 1]);
 });
 
 test('going back while the voices are read starts nothing', async () => {

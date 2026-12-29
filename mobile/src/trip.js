@@ -100,7 +100,7 @@ export async function fromHere() {
   const mine = ++search;
   Object.assign(ui, { finding: true, why: '' });
   redraw();
-  const { fix, why } = await phone.whereAmI();
+  const { fix, why } = await phone.whereAmI().catch(() => ({ why: 'silent' }));
   if (mine !== search) return;
   Object.assign(ui, { finding: false, why: why ?? '' });
   if (!fix) return redraw();

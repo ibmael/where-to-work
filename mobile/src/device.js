@@ -4,17 +4,16 @@ import {
   ensureBackgroundSessionStarted,
   getPosition,
   hasLocationServicesEnabled,
-  LocationAccuracy,
   LocationProfile,
   LocationProvider,
-  requestForegroundPermissions,
-  requestNotificationPermissions,
   setLocationProvider,
   stopBackgroundSession,
   watchPosition,
 } from 'expo-location/next';
 import * as Speech from 'expo-speech';
-import { Vibration } from 'react-native';
+import { PermissionsAndroid, Platform, Vibration } from 'react-native';
+
+const { ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION, POST_NOTIFICATIONS } = PermissionsAndroid.PERMISSIONS;
 
 const OLD = 60_000;
 const toFix = p => ({
@@ -52,13 +51,14 @@ async function firstPosition() {
 
 /** Where the phone is now, or the reason why it does not say: 'refused', 'rough', 'off' or 'silent'. */
 export async function whereAmI() {
-  note('permission');
-  const { granted, accuracy } = await requestForegroundPermissions();
-  note(`permission ${granted} ${accuracy}`);
-  if (!granted) return { why: 'refused' };
-  if (accuracy !== LocationAccuracy.FULL) return { why: 'rough' };
-  if (!hasLocationServicesEnabled() && !(await enableLocationServices().catch(() => false))) return { why: 'off' };
   try {
+    note('permission');
+    // asked through React Native: the request of expo-location never reached Android in the release build
+    const answer = await PermissionsAndroid.requestMultiple([ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION]);
+    note(`permission ${Object.values(answer)}`);
+    if (answer[ACCESS_FINE_LOCATION] !== 'granted')
+      return { why: answer[ACCESS_COARSE_LOCATION] === 'granted' ? 'rough' : 'refused' };
+    if (!hasLocationServicesEnabled() && !(await enableLocationServices().catch(() => false))) return { why: 'off' };
     let p = await firstPosition();
     if (!p) {
       note('no answer, asking the phone without Google');
@@ -80,12 +80,17 @@ let watch = null,
 export async function follow({ car, title, body, onMove }) {
   const mine = ++asked;
   end();
-  const notes = await requestNotificationPermissions().catch(() => ({ granted: false }));
+  // before Android 13 there is no such question
+  const notes =
+    Platform.Version < 33 || (await PermissionsAndroid.request(POST_NOTIFICATIONS).catch(() => '')) === 'granted';
   if (mine !== asked) return null;
   let background = true;
+  const session = () => ensureBackgroundSessionStarted({ ...card(title, body), stopOnTaskRemoved: true });
   try {
-    await ensureBackgroundSessionStarted({ ...card(title, body), stopOnTaskRemoved: true });
-  } catch {
+    // a session that was stopped a moment ago needs a little time before the next one
+    await session().catch(() => new Promise(ok => setTimeout(ok, 700)).then(session));
+  } catch (e) {
+    note(`no background: ${e.message}`);
     background = false;
   }
   if (mine !== asked) return null;
@@ -93,7 +98,7 @@ export async function follow({ car, title, body, onMove }) {
     profile: car ? LocationProfile.AUTOMOTIVE_NAVIGATION : LocationProfile.OTHER_NAVIGATION,
     onPosition: p => fresh(p) && onMove(toFix(p)),
   });
-  return { background, notes: notes.granted };
+  return { background, notes };
 }
 let shown = '';
 const card = (notificationTitle, notificationBody) => ({
