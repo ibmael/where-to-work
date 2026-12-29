@@ -117,7 +117,7 @@ const State = ({ status, name }) => {
   );
 };
 
-function Row({ a, open, onOpen, today }) {
+function Row({ a, open, onOpen, onRemind, today }) {
   const { T } = useTrip(),
     { STATE, ago, channelOf } = recordIn(T),
     [busy, setBusy] = useState(''),
@@ -169,7 +169,9 @@ function Row({ a, open, onOpen, today }) {
               {a.email}
             </Say>
           )}
-          {due(a, today) && <Again a={a} />}
+          {due(a, today) && (
+            <Button testID="again" kind="main" icon="Send" label={T('ابعت تذكير')} onPress={onRemind} />
+          )}
           <Say size={13} face="bold">
             {T('إيه اللي حصل؟')}
           </Say>
@@ -250,8 +252,10 @@ export function Board({ top, bottom }) {
     [tab, setTab] = useState('all'),
     [open, setOpen] = useState(null),
     [pulling, setPulling] = useState(false),
+    [reminds, setReminds] = useState(null),
     page = useRef(null),
     tabsAt = useRef(0),
+    aims = useRef(false),
     a = useMemo(() => applications.filter(live), [applications]);
   useScreen();
   const TABS = [
@@ -285,7 +289,11 @@ export function Board({ top, bottom }) {
         )}
       </View>
     );
+  const late = a.find(x => x.id === reminds && due(x, today));
+  if (late) return <Again key={late.id} a={late} today={today} room={room} onBack={() => setReminds(null)} />;
   const { pending } = settings,
+    aim = () =>
+      aims.current && page.current?.scrollToOffset({ offset: Math.max(0, tabsAt.current - 12), animated: !still.on }),
     see = (id, row = null) => {
       setTab(id);
       setOpen(row);
@@ -293,7 +301,10 @@ export function Board({ top, bottom }) {
     /** From what needs the visitor to the row itself, which is under the chart. */
     show = (id, row) => {
       see(id, row);
-      page.current?.scrollToOffset({ offset: Math.max(0, tabsAt.current - 12), animated: !still.on });
+      aims.current = true;
+      aim();
+      // the row grows a little later, and only then is there room to go all the way
+      setTimeout(() => (aims.current = false), 700);
     },
     again = pending?.again && a.find(x => x.id === pending.again && due(x, today)),
     asks = again ? (
@@ -302,7 +313,7 @@ export function Board({ top, bottom }) {
         icon="MailCheck"
         name={T('بعتّ تذكير {0}؟', again.company)}
         words={T('قولنا عشان ما نفكّركش بيها قبل أسبوع')}
-        onPress={() => show('due', again.id)}
+        onPress={() => setReminds(again.id)}
       />
     ) : pending && !pending.again && companies.some(c => c.slug === pending.slug) ? (
       <Need
@@ -335,6 +346,7 @@ export function Board({ top, bottom }) {
   return (
     <FlatList
       ref={page}
+      onContentSizeChange={aim}
       style={styles.all}
       contentContainerStyle={room}
       data={rows}
@@ -385,7 +397,7 @@ export function Board({ top, bottom }) {
                   icon="RefreshCw"
                   name={later.length === 1 ? T('متابعة واحدة ميعادها جه') : T('{0} متابعة ميعادها جه', later.length)}
                   words={T('عدّى أسبوع من غير رد. افتحها وابعتلهم تذكير')}
-                  onPress={() => show('due', later.length === 1 ? later[0].id : null)}
+                  onPress={() => (later.length === 1 ? setReminds(later[0].id) : show('due'))}
                 />
               )}
             </View>
@@ -408,7 +420,13 @@ export function Board({ top, bottom }) {
         </View>
       }
       renderItem={({ item }) => (
-        <Row a={item} today={today} open={open === item.id} onOpen={() => setOpen(open === item.id ? null : item.id)} />
+        <Row
+          a={item}
+          today={today}
+          open={open === item.id}
+          onOpen={() => setOpen(open === item.id ? null : item.id)}
+          onRemind={() => setReminds(item.id)}
+        />
       )}
       ListEmptyComponent={
         <Say color={C.soft} style={styles.nothing}>

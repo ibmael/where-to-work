@@ -90,6 +90,10 @@ export const MORE = {
   'قولنا عشان ما نفكّركش بيها قبل أسبوع': 'Tell us, so we do not remind you again for a week',
   'عدّى أسبوع من غير رد. افتحها وابعتلهم تذكير': 'A week without an answer. Open it and send them a reminder',
   'ابعت تذكير': 'Send a reminder',
+  'رجوع لتقديماتي': 'Back to my applications',
+  'تذكير لـ {0}': 'A reminder to {0}',
+  'قدّمت {0}، ولسه ما ردّوش. راجع الرسالة وعدّلها قبل ما تبعت.':
+    'You applied {0}, and they have not answered yet. Read the letter and change it before you send it.',
   'مفيش إيميل للشركة دي. كلّمهم من موقعهم أو LinkedIn، ودوس «تابعت معاهم».':
     'There is no email for this company. Write to them on their site or LinkedIn, then press “I followed up”.',
   'بعتّ التذكير؟': 'Did you send the reminder?',

@@ -1,23 +1,44 @@
 /* A reminder to a company that has not answered for a week. Like the first letter, the visitor reads it and sends it from their
    own mail app, and says when it left. */
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { BackHandler, ScrollView, StyleSheet, View } from 'react-native';
+import { recordIn } from '../../desk/application-record.js';
 import { writtenIn } from '../../desk/cv-letter.js';
+import { Writing } from './apply';
 import { notSent, openAgain, prepareAgain, sentAgain } from './letters';
 import { Rise } from './motion';
 import { useScreen } from './screen';
 import { settings } from './settings';
-import { done, refuse, tick } from './touch';
+import { done, refuse } from './touch';
 import { useTrip } from './trip';
 import { Button, C, Field, Icon, Say } from './ui';
 
-export function Again({ a }) {
+export function Again({ a, today, room, onBack }) {
   const { T } = useTrip(),
+    { ago } = recordIn(T),
     [mail, setMail] = useState(null),
     [busy, setBusy] = useState(false),
     [why, setWhy] = useState(''),
+    [turn, setTurn] = useState(0),
+    waiting = settings.pending?.again === a.id,
+    writes = !waiting && !mail,
     way = writtenIn(a.subject) === 'ar' ? 'rtl' : 'ltr';
   useScreen(); // the letter that waits for an answer is kept with the screens
+  useEffect(() => {
+    const press = BackHandler.addEventListener('hardwareBackPress', () => (onBack(), true));
+    return () => press.remove();
+  }, [onBack]);
+  useEffect(() => {
+    if (!writes) return;
+    let gone = false;
+    setWhy('');
+    prepareAgain(a).then(ready => {
+      if (gone) return;
+      if (ready.why) setWhy(ready.why);
+      else setMail(ready);
+    });
+    return () => void (gone = true);
+  }, [a.id, writes, turn]);
   const WHY = {
     cv: T('الـCV ما اتفتحش. جرّب تاني.'),
     to: T('إيميل الشركة ما وصلش. اتأكد من النت وجرّب تاني.'),
@@ -28,20 +49,13 @@ export function Again({ a }) {
     down: T('ما اتسجّلتش. اتأكد من النت وجرّب تاني.'),
   };
   const during = run => async () => {
-    setBusy(true);
-    setWhy('');
-    const no = await run();
-    setBusy(false);
-    setWhy(no);
-    if (no) refuse();
-  };
-  const write = during(async () => {
-      const ready = await prepareAgain(a);
-      if (ready.why) return ready.why;
-      tick();
-      setMail(ready);
-      return '';
-    }),
+      setBusy(true);
+      setWhy('');
+      const no = await run();
+      setBusy(false);
+      setWhy(no);
+      if (no) refuse();
+    },
     send = during(async () => {
       const subject = mail.subject.trim(),
         body = mail.body.trim();
@@ -50,29 +64,34 @@ export function Again({ a }) {
     left = during(async () => {
       if (!(await sentAgain(a))) return 'down';
       done();
+      onBack();
       return '';
-    });
-  const edit = change => {
-    setMail({ ...mail, ...change });
-    setWhy('');
-  };
-  const waiting = settings.pending?.again === a.id;
+    }),
+    edit = change => {
+      setMail({ ...mail, ...change });
+      setWhy('');
+    };
   return (
-    <View style={styles.box}>
+    <ScrollView contentContainerStyle={[room, styles.box]} keyboardShouldPersistTaps="handled">
+      <Say face="title" size={24} accessibilityRole="header">
+        {waiting ? T('بعتّ التذكير؟') : T('تذكير لـ {0}', a.company)}
+      </Say>
+      <Say color={C.soft}>
+        {waiting
+          ? T('لو دوست إرسال في تطبيق الإيميل، هنفكّرك بيهم تاني بعد أسبوع لو ما ردّوش.')
+          : T('قدّمت {0}، ولسه ما ردّوش. راجع الرسالة وعدّلها قبل ما تبعت.', ago(a.sentOn, today))}
+      </Say>
       {waiting ? (
-        <Rise style={styles.box}>
-          <Say face="bold">{T('بعتّ التذكير؟')}</Say>
-          <Say size={13} color={C.soft}>
-            {T('لو دوست إرسال في تطبيق الإيميل، هنفكّرك بيهم تاني بعد أسبوع لو ما ردّوش.')}
-          </Say>
+        <>
           <Button testID="again-sent" kind="main" icon="Check" label={T('أيوه، بعتّه')} busy={busy} onPress={left} />
           <Button icon="Undo2" label={T('لسه، ارجع للتذكير')} onPress={notSent} />
-        </Rise>
+        </>
       ) : mail ? (
         <Rise style={styles.box}>
           <Field
             label={T('الموضوع')}
             testID="again-subject"
+            wraps
             dir={way}
             maxLength={200}
             value={mail.subject}
@@ -106,20 +125,23 @@ export function Again({ a }) {
             onPress={send}
           />
         </Rise>
+      ) : why ? (
+        why !== 'none' && <Button icon="RefreshCw" label={T('جرّب تاني')} onPress={() => setTurn(turn + 1)} />
       ) : (
-        <Button testID="again" kind="main" icon="Send" label={T('ابعت تذكير')} busy={busy} onPress={write} />
+        <Writing />
       )}
       {!!why && (
-        <Say size={13.5} color={why === 'none' ? C.soft : C.bad} accessibilityLiveRegion="polite">
+        <Say color={why === 'none' ? C.soft : C.bad} accessibilityLiveRegion="polite">
           {WHY[why]}
         </Say>
       )}
-    </View>
+      <Button icon="Undo2" label={T('رجوع لتقديماتي')} onPress={onBack} />
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { gap: 10 },
+  box: { gap: 14 },
   fill: { flex: 1 },
   clip: { flexDirection: 'row', alignItems: 'center', gap: 9 },
 });

@@ -10,8 +10,10 @@ appId: com.ibmael.wheretowork
     visible: 'متابعة واحدة ميعادها جه'
     timeout: 20000
 - takeScreenshot: 20-late
-- tapOn: 'متابعة واحدة ميعادها جه'
-- waitForAnimationToEnd: { timeout: 4000 }
+- tapOn: { id: 'only-due' }
+- scrollUntilVisible: { element: { id: 'row-emdha' }, centerElement: true }
+- tapOn: { id: 'row-emdha' }
+- scrollUntilVisible: { element: { id: 'again' } }
 - takeScreenshot: 21-late-company
 - tapOn: { id: 'again' }
 - extendedWaitUntil:
@@ -20,5 +22,6 @@ appId: com.ibmael.wheretowork
 - assertVisible: '(?s).*I am writing to follow up.*'
 - waitForAnimationToEnd: { timeout: 4000 }
 - takeScreenshot: 22-reminder
-- scrollUntilVisible: { element: { id: 'again-send' }, centerElement: true }
+- scrollUntilVisible: { element: { id: 'again-send' } }
+- takeScreenshot: 22-reminder-end
 - tapOn: { id: 'again-send' }

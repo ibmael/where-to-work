@@ -147,7 +147,7 @@ function Screen() {
         )}
       </View>
       {tab === 'work' && (
-        <Rise y={18} style={[StyleSheet.absoluteFill, styles.all]}>
+        <Rise y={18} style={[StyleSheet.absoluteFill, styles.all, { paddingBottom: keys }]}>
           <Board top={page.paddingTop} bottom={page.paddingBottom} />
         </Rise>
       )}

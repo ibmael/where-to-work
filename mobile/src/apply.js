@@ -14,7 +14,7 @@ import { Button, C, Field, Icon, Say, Switch } from './ui';
 
 /** The letter while it is being written: lines that fill from their beginning. */
 const LINES = [0.42, 0.96, 0.88, 0.7, 0, 0.92, 0.84, 0.36];
-function Writing() {
+export function Writing() {
   const { T, rtl } = useTrip(),
     t = useRef(null);
   t.current ??= new Animated.Value(still.on ? 1 : 0);
@@ -160,6 +160,7 @@ function Letter({ company, ready, again }) {
       <Field
         label={T('الموضوع')}
         testID="subject"
+        wraps
         dir={lang === 'ar' ? 'rtl' : 'ltr'}
         maxLength={200}
         value={draft.subject}

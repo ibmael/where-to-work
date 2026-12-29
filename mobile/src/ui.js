@@ -215,7 +215,8 @@ export function Button({ icon, label, kind = 'quiet', on, busy, disabled, style,
 }
 
 /** A line to write in, with its name above it and what is wrong below it. `dir` is for words in the other language. */
-export function Field({ label, note, wrong, secret, latin, dir, style, ...rest }) {
+/** `wraps` is one line of words that may be too long for the screen: all of it is seen, and it still takes no new line. */
+export function Field({ label, note, wrong, secret, latin, dir, wraps, style, ...rest }) {
   const { T, rtl } = useTrip(),
     way = dir ?? (rtl && !latin && !secret ? 'rtl' : 'ltr'),
     [near, setNear] = useState(false),
@@ -236,11 +237,18 @@ export function Field({ label, note, wrong, secret, latin, dir, style, ...rest }
           autoCorrect={!latin && !secret}
           autoCapitalize={latin || secret ? 'none' : 'sentences'}
           {...rest}
+          {...(wraps && {
+            multiline: true,
+            scrollEnabled: false,
+            submitBehavior: 'blurAndSubmit',
+            onChangeText: words => rest.onChangeText(words.replace(/\s*\n\s*/g, ' ')),
+          })}
           onFocus={() => setNear(true)}
           onBlur={() => setNear(false)}
           style={[
             styles.write,
             rest.multiline && styles.long,
+            wraps && styles.wraps,
             // an address or a password is written from the left in both languages
             { textAlign: way === 'rtl' ? 'right' : 'left', writingDirection: way },
           ]}
@@ -368,6 +376,7 @@ const styles = StyleSheet.create({
   near: { borderColor: C.act },
   wrong: { borderColor: C.bad },
   write: { flex: 1, minHeight: 50, paddingHorizontal: 14, color: C.ink, fontFamily: FACE.text, fontSize: 15 },
+  wraps: { paddingVertical: 12, lineHeight: 22 },
   long: { minHeight: 220, paddingVertical: 12, lineHeight: 24, textAlignVertical: 'top' },
   bare: { backgroundColor: 'transparent' },
   switch: { flexDirection: 'row', height: 48, padding: 4, borderRadius: 15, backgroundColor: C.up },
