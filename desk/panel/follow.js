@@ -105,7 +105,7 @@ export function follow(app) {
     state.hop.memo = {};
     for (const k of [...told]) if (k.startsWith(`transit${state.hop.leg}`)) told.delete(k);
     const l = all[state.hop.leg];
-    if (!byHand && was.ride) voice.say(T('انزل في {0}', was.to));
+    if (!byHand && was.ride) voice.say(T('انزل في {0}', was.to), true);
     if (!l.ride && !lost() && distanceBetween(state.me.at, l.path[0]) > 30) repave(state.hop.leg);
   };
 

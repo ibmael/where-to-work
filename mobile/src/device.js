@@ -19,6 +19,7 @@ const toFix = p => ({
   at: [p.coordinates.longitude, p.coordinates.latitude],
   accuracy: p.horizontalAccuracy ?? 100,
   live: true,
+  when: p.timestamp,
   facing: p.speed > 0.7 && Number.isFinite(p.heading) ? p.heading : null,
 });
 const fresh = p => Date.now() - p.timestamp < OLD;
@@ -37,17 +38,21 @@ export async function whereAmI() {
   }
 }
 
-let watch = null;
+let watch = null,
+  asked = 0; // a trip that was stopped while it was starting must not start after all
 /** Follows the phone until `rest`, also with the screen off. Says what could not be started. */
 export async function follow({ car, title, body, onMove }) {
-  await rest();
+  const mine = ++asked;
+  end();
   const notes = await requestNotificationPermissions().catch(() => ({ granted: false }));
+  if (mine !== asked) return null;
   let background = true;
   try {
     await ensureBackgroundSessionStarted({ ...card(title, body), stopOnTaskRemoved: true });
   } catch {
     background = false;
   }
+  if (mine !== asked) return null;
   watch = watchPosition({
     profile: car ? LocationProfile.AUTOMOTIVE_NAVIGATION : LocationProfile.OTHER_NAVIGATION,
     onPosition: p => fresh(p) && onMove(toFix(p)),
@@ -66,10 +71,14 @@ export function show(title, body) {
   shown = title + body;
   ensureBackgroundSessionStarted({ ...card(title, body), stopOnTaskRemoved: true }).catch(() => {});
 }
-export async function rest() {
+function end() {
   watch?.dispose();
   watch = null;
   shown = '';
+}
+export async function rest() {
+  asked++;
+  end();
   await stopBackgroundSession().catch(() => {});
 }
 
@@ -77,10 +86,23 @@ export const canSpeak = async lang => {
   const voices = await Speech.getAvailableVoicesAsync().catch(() => []);
   return voices.some(v => v.language.toLowerCase().startsWith(lang));
 };
-/** The newest direction replaces one that is still being read. */
-export function say(words, lang, onEnd) {
-  Speech.stop();
-  Speech.speak(words, { language: lang === 'ar' ? 'ar' : 'en-US', onDone: onEnd, onError: onEnd });
+let kept = 0;
+/** The newest direction replaces one that is still being read, unless that one was said with `keep`. */
+export function say(words, lang, { keep, onEnd } = {}) {
+  if (!kept) Speech.stop();
+  if (keep) kept++;
+  let over = false;
+  const done = () => {
+    if (over) return;
+    over = true;
+    if (keep) kept = Math.max(0, kept - 1);
+    onEnd?.();
+  };
+  // a language alone: with a country, as in 'en-US', the native side falls back to the phone's own language
+  Speech.speak(words, { language: lang, onDone: done, onError: done });
 }
-export const hush = () => Speech.stop();
+export const hush = () => {
+  kept = 0;
+  Speech.stop();
+};
 export const buzz = () => Vibration.vibrate(250);

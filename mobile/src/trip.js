@@ -34,7 +34,7 @@ const engine = createTrip({
   transit,
   words: () => now().words,
   T,
-  say: words => settings.voice && ui.speaks && phone.say(words, settings.lang),
+  say: (words, keep) => settings.voice && ui.speaks && phone.say(words, settings.lang, { keep }),
   buzz: phone.buzz,
   arrived,
   changed: () => {
@@ -56,13 +56,16 @@ function tellLockScreen() {
     `${mins(g.minutes)}، ${T('توصل الشركة {0}', clock(g.minutes))}`.replace('،', settings.lang === 'ar' ? '،' : ','),
   );
 }
+/** A place older than this is asked for again, because the visitor has moved since. */
+const OLD = 120_000;
 let ended = 0;
 /** The last words are read to the end before the phone is left alone. */
 function arrived() {
   ended = Date.now();
   const { name } = engine.state.company;
   phone.show(T('وصلت'), name);
-  if (settings.voice && ui.speaks) phone.say(T('وصلت'), settings.lang, () => !engine.state.moving && phone.rest());
+  if (settings.voice && ui.speaks)
+    phone.say(T('وصلت'), settings.lang, { onEnd: () => !engine.state.moving && phone.rest() });
   else phone.rest();
 }
 
@@ -71,46 +74,64 @@ export const open = slug => {
   const c = now().all.find(x => x.slug === slug);
   ui.why = ui.warning = '';
   engine.open(c);
-  if (engine.state.me) engine.plan(engine.state.me);
+  const { me } = engine.state;
+  if (!me) return;
+  if (me.live && Date.now() - me.when > OLD) {
+    engine.leave();
+    fromHere();
+  } else engine.plan(me);
 };
 export const close = () => {
   ui.why = '';
   engine.open(null);
 };
 export const leave = () => {
-  ui.why = '';
+  forgetPlace();
   engine.leave();
+};
+let search = 0;
+/** The visitor chose something else while the phone was looking for its place. */
+const forgetPlace = () => {
+  search++;
+  Object.assign(ui, { finding: false, why: '' });
 };
 export async function fromHere() {
   if (ui.finding) return;
-  const { company } = engine.state;
+  const mine = ++search;
   Object.assign(ui, { finding: true, why: '' });
   redraw();
   const { fix, why } = await phone.whereAmI();
+  if (mine !== search) return;
   Object.assign(ui, { finding: false, why: why ?? '' });
-  if (engine.state.company !== company) return redraw();
   if (!fix) return redraw();
-  if (company) await engine.plan(fix);
+  if (engine.state.company) await engine.plan(fix);
   else await engine.move(fix);
 }
 /** A start that the visitor chose on the map. It can be looked at, but not followed. */
 export const fromPoint = at => {
-  ui.why = '';
+  forgetPlace();
   return engine.plan({ at, accuracy: 0, live: false, facing: null });
 };
+let starting = false;
 export async function start() {
+  if (starting || engine.state.moving) return;
+  starting = true;
+  const { company } = engine.state;
   ui.warning = '';
   ui.held = true;
   ui.speaks = await phone.canSpeak(settings.lang);
+  starting = false;
+  // the visitor went back, or chose something else, while the voices were being read
+  if (engine.state.company !== company || !engine.guide()) return redraw();
   engine.start();
-  const { background, notes } = await phone.follow({
+  const followed = await phone.follow({
     car: engine.state.by === 'car',
     title: T('يلا نتحرك'),
-    body: engine.state.company.name,
+    body: company.name,
     onMove: fix => (engine.state.moving || Date.now() - ended < 10_000 ? engine.move(fix) : phone.rest()),
   });
-  // stopped while the phone was asking for permission
-  if (!engine.state.moving) return phone.rest();
+  if (!followed) return; // stopped while the phone was asking for permission
+  const { background, notes } = followed;
   ui.warning = !background ? 'background' : !notes ? 'notes' : '';
   tellLockScreen();
   redraw();

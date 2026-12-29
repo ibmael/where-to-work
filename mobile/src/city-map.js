@@ -8,6 +8,8 @@ import { mapStyle } from './map-style';
 import { fromPoint, open, setHeld, trip, ui, useTrip } from './trip';
 import { C } from './ui';
 
+// without 'literal' the native side reads the name of the letters as a formula, and draws no names
+const BOLD = ['literal', ['Noto Sans Bold']];
 const START = { center: [46.6405, 24.7605], zoom: 11.5 };
 const wide = k => ['interpolate', ['linear'], ['zoom'], 10, 4 * k, 17, 12 * k],
   round = { 'line-cap': 'round', 'line-join': 'round' },
@@ -40,7 +42,7 @@ const Companies = memo(function Companies({ all, picking }) {
         minzoom={12.5}
         layout={{
           'text-field': ['get', 'name'],
-          'text-font': ['Noto Sans Bold'],
+          'text-font': BOLD,
           'text-size': 12,
           'text-max-width': 12,
           'text-anchor': 'bottom',
@@ -114,7 +116,7 @@ function Way({ state }) {
           filter={['!=', ['get', 'name'], '']}
           layout={{
             'text-field': ['get', 'name'],
-            'text-font': ['Noto Sans Bold'],
+            'text-font': BOLD,
             'text-size': 13,
             'text-anchor': 'top',
             'text-offset': [0, 0.9],
@@ -249,7 +251,7 @@ export function CityMap({ picking, onPicked }) {
               type="symbol"
               layout={{
                 'text-field': ['get', 'name'],
-                'text-font': ['Noto Sans Bold'],
+                'text-font': BOLD,
                 'text-size': 16,
                 'text-anchor': 'bottom',
                 'text-offset': [0, -0.9],

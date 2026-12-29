@@ -51,7 +51,7 @@ beforeEach(async () => {
     transit: () => route,
     words: () => words,
     T,
-    say: line => said.push(line),
+    say: (line, keep) => said.push(keep ? `${line} [keep]` : line),
     buzz: () => buzzed++,
     arrived: () => reached++,
     changed: () => {},
@@ -74,7 +74,10 @@ test('leads the whole way: walk, metro, walk, door', async () => {
   assert.ok(buzzed > 0);
   await at(last.path[0]);
   assert.equal(trip.state.leg, 2);
-  assert.ok(said.some(s => s.startsWith('Get off at')));
+  assert.ok(
+    said.some(s => /^Get off at .*\[keep\]$/.test(s)),
+    'the next direction must not cut it',
+  );
   await at(emdha.at);
   assert.deepEqual([trip.state.there, trip.state.moving, reached], [true, false, 1]);
 });
@@ -150,6 +153,29 @@ test('drops an answer that comes back for another company', async () => {
   await Promise.race([slow, new Promise(ok => setTimeout(ok, 50))]);
   assert.equal(trip.state.company, other);
   assert.equal(trip.state.car, null);
+});
+
+test('says so when a new plan finds no station', async () => {
+  let routes = 0;
+  const { T, words } = inLanguage('en'),
+    route = network(structuredClone(stops), 'en');
+  trip = createTrip({
+    transit: () => (a, b) => (routes++ ? [] : route(a, b)),
+    words: () => words,
+    T,
+    say: line => said.push(line),
+    buzz() {},
+    arrived() {},
+    changed() {},
+    now: () => clock,
+  });
+  trip.open(emdha);
+  await trip.plan({ at: HOME, accuracy: 8, live: true });
+  trip.start();
+  clock += 9000;
+  await at([HOME[0] - 0.09, HOME[1] - 0.09]);
+  assert.equal(trip.state.moving, false);
+  assert.match(said.at(-1), /No metro or bus/i);
 });
 
 test('says so when the visitor is far from Riyadh', async () => {

@@ -8,7 +8,8 @@ import { pave, roads } from '../../desk/trip-roads.js';
 const LOST = 20_000;
 const FAR = 300_000;
 
-/** `words` and `T` answer in the language of the moment. `say`, `buzz` and `arrived` reach the device, and `changed` redraws. */
+/** `words` and `T` answer in the language of the moment. `say`, `buzz` and `arrived` reach the device, and `changed` redraws.
+    `say(line, true)` is a line that the next one must wait for. */
 export function createTrip({ transit, words, T, say, buzz, arrived, changed, now = Date.now }) {
   const state = fresh();
   function fresh() {
@@ -138,7 +139,7 @@ export function createTrip({ transit, words, T, say, buzz, arrived, changed, now
     memo = {};
     forget(state.leg);
     const l = all[state.leg];
-    if (!byHand && was.ride) say(T('انزل في {0}', was.to));
+    if (!byHand && was.ride) say(T('انزل في {0}', was.to), true);
     if (!l.ride && !lost() && distanceBetween(state.me.at, l.path[0]) > 30) await repave();
   };
   const step = async by => {
@@ -155,7 +156,10 @@ export function createTrip({ transit, words, T, say, buzz, arrived, changed, now
     Object.assign(state, { options: transit()(state.me.at, state.company.at), on: 0, leg: 0 });
     told = new Set();
     memo = {};
-    if (!state.options.length) state.moving = false;
+    if (!state.options.length) {
+      state.moving = false;
+      say(T('مفيش محطة مترو أو باص قريبة كفاية من المكانين'));
+    }
     changed();
     await layOut();
   };

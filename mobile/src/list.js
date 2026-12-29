@@ -1,11 +1,12 @@
 /* Finding a company by its name, its field or its district. */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { find } from '../../desk/company-list.js';
 import { open, swapLanguage, useTrip } from './trip';
 import { C, FONT, Icon, Say, Square } from './ui';
 
-const ROW = 72;
+const ROW = 72,
+  HEAD = 26;
 const Row = ({ company, rtl }) => (
   <Pressable
     testID={`company-${company.slug}`}
@@ -29,11 +30,20 @@ const Row = ({ company, rtl }) => (
   </Pressable>
 );
 
+/** What was searched, and how far the list was moved. A visitor who comes back from a company finds the list as it was. */
+const last = { words: '', sector: '', y: 0 };
+
 export function List({ onSearch }) {
   const { T, rtl, lang, all, sectors } = useTrip(),
-    [words, setWords] = useState(''),
-    [sector, setSector] = useState(''),
+    [words, setWords] = useState(last.words),
+    [sector, setSector] = useState(last.sector),
+    rows = useRef(null),
     found = useMemo(() => find(all, words, sector), [all, words, sector]);
+  useEffect(() => {
+    if (words === last.words && sector === last.sector) return;
+    Object.assign(last, { words, sector, y: 0 });
+    rows.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [words, sector]);
   return (
     <View style={styles.all}>
       <View style={styles.top}>
@@ -91,10 +101,14 @@ export function List({ onSearch }) {
         </ScrollView>
       </View>
       <FlatList
+        ref={rows}
+        contentOffset={{ x: 0, y: last.y }}
+        onScroll={e => (last.y = e.nativeEvent.contentOffset.y)}
+        scrollEventThrottle={100}
         data={found}
         keyExtractor={c => c.slug}
         renderItem={({ item }) => <Row company={item} rtl={rtl} />}
-        getItemLayout={(_, index) => ({ length: ROW, offset: ROW * index, index })}
+        getItemLayout={(_, index) => ({ length: ROW, offset: HEAD + ROW * index, index })}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           <Say size={12.5} color={C.soft} style={styles.count} accessibilityLiveRegion="polite">
@@ -133,7 +147,7 @@ const styles = StyleSheet.create({
     borderColor: C.line,
   },
   chosen: { backgroundColor: C.act, borderColor: C.act },
-  count: { paddingHorizontal: 16, height: 26 },
+  count: { paddingHorizontal: 16, height: HEAD },
   row: { height: ROW, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16 },
   mark: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   words: { flex: 1 },
