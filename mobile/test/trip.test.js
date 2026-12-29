@@ -82,6 +82,35 @@ test('leads the whole way: walk, metro, walk, door', async () => {
   assert.deepEqual([trip.state.there, trip.state.moving, reached], [true, false, 1]);
 });
 
+test('the metro passes the door before its station, and the trip goes on', async () => {
+  trip.start();
+  const [walk, ride, last] = trip.legs();
+  await at(walk.path.at(-1));
+  let nearest = Infinity;
+  for (const [k, p] of ride.path.slice(1).entries())
+    for (let t = 0.02; t <= 1; t += 0.02) {
+      const place = mix(ride.path[k], p, t);
+      nearest = Math.min(nearest, distanceBetween(place, emdha.at));
+      clock += 2000;
+      await at(place, 20);
+    }
+  assert.ok(nearest < 25, `the line passes ${nearest} m from the door`);
+  assert.equal(reached, 0);
+  assert.equal(trip.state.leg, 2);
+  await at(last.path.at(-1));
+  assert.equal(reached, 1);
+});
+
+test('someone who stays at the door has arrived, even without the ride', async () => {
+  trip.start();
+  await trip.step(1);
+  await at(emdha.at);
+  assert.equal(reached, 0);
+  clock += 95_000;
+  await at(emdha.at);
+  assert.equal(reached, 1);
+});
+
 test('says each direction once, however many positions arrive', async () => {
   trip.start();
   const corner = trip.legs()[0].path[1];

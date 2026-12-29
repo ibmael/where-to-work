@@ -1,7 +1,7 @@
 /* One trip, from choosing the way until the door. No screen and no device here, so it can be tested alone.
    It is moved only by positions that arrive, never by a clock: Android stops the clocks of an app when the screen is off. */
 import { distanceBetween } from '../../desk/trip-line.js';
-import { legAt, leftOf, minutesOf, progress, tiny } from '../../desk/trip-progress.js';
+import { atDoor, legAt, leftOf, minutesOf, progress, tiny } from '../../desk/trip-progress.js';
 import { pave, roads } from '../../desk/trip-roads.js';
 
 /** A ride with no news from the satellites for this long is under the ground. */
@@ -184,7 +184,7 @@ export function createTrip({ transit, words, T, say, buzz, arrived, changed, now
       }
     } else {
       if (!legs()) return changed();
-      if (close && sure) return arrive();
+      if (atDoor(legs()[state.leg], at, accuracy, state.company.at, memo, now())) return arrive();
       const next = legAt(legs(), state.leg, at, accuracy, memo);
       if (next !== state.leg) more = goLeg(next);
       const p = progress(legs(), state.leg, at);

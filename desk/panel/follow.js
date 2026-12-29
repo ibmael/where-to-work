@@ -3,7 +3,7 @@ import { esc } from '../dom.js';
 import { T } from '../lang.js';
 import { sound } from '../sound.js';
 import { distanceBetween } from '../trip-line.js';
-import { legAt, progress, tiny } from '../trip-progress.js';
+import { atDoor, legAt, progress, tiny } from '../trip-progress.js';
 import { voice } from '../voice.js';
 import { ACCENT, ms } from './shared.js';
 import { words } from './trip-words.js';
@@ -146,8 +146,9 @@ export function follow(app) {
       ])
         map.setPaintProperty(id, 'line-gradient', ['step', ['line-progress'], 'rgba(255,255,255,.35)', share, col]);
     } else {
-      if (close && sure) return arrive();
-      const next = legAt(legs(), state.hop.leg, at, accuracy, (state.hop.memo ??= {}));
+      const memo = (state.hop.memo ??= {});
+      if (atDoor(legs()[state.hop.leg], at, accuracy, state.company.at, memo, Date.now())) return arrive();
+      const next = legAt(legs(), state.hop.leg, at, accuracy, memo);
       if (next !== state.hop.leg) goLeg(next);
       const p = progress(legs(), state.hop.leg, at);
       if (sure && settled) {
