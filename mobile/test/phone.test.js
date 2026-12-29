@@ -11,6 +11,8 @@ const FAKES = {
     export const requestForegroundPermissions = async () => ({ granted: true, accuracy: 'full' });
     export const requestNotificationPermissions = () => p.notes();
     export const hasLocationServicesEnabled = () => true, enableLocationServices = async () => true;
+    export const LocationProvider = { Gms: () => 'gms', Android: () => 'android', Fallback: l => l.join() };
+    export const setLocationProvider = x => { p.provider = x; };
     export const getPosition = () => p.position();
     export const ensureBackgroundSessionStarted = async c => { p.card = c; };
     export const stopBackgroundSession = async () => { p.card = null; };
@@ -55,6 +57,7 @@ const app = await import('../src/trip.js'),
   { state } = app.trip;
 
 beforeEach(async () => {
+  phone.provider = 'gms,android';
   app.stop();
   app.leave();
   app.close();
@@ -143,6 +146,31 @@ test('an old place is asked for again with the next company', async () => {
   app.open('emdha');
   await rest();
   assert.deepEqual(state.me.at, [46.68, 24.7]);
+});
+
+test('a position request that is never answered does not hold the app', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const turn = async () => {
+    for (let k = 0; k < 20; k++) await Promise.resolve();
+  };
+  phone.position = () => new Promise(() => {});
+  app.open('emdha');
+  let search = app.fromHere();
+  await turn();
+  t.mock.timers.tick(12_000);
+  await turn();
+  assert.equal(phone.provider, 'android');
+  for (const w of phone.watches) w.onPosition(here());
+  await search;
+  assert.deepEqual([app.ui.finding, state.me.live, phone.watches.size], [false, true, 0]);
+  app.leave();
+  search = app.fromHere();
+  await turn();
+  t.mock.timers.tick(12_000);
+  await turn();
+  t.mock.timers.tick(12_000);
+  await search;
+  assert.deepEqual([app.ui.why, phone.provider, phone.watches.size], ['silent', 'gms,android', 0]);
 });
 
 test('the next direction waits for a line that must be heard', () => {

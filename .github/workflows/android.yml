@@ -92,7 +92,7 @@ jobs:
           script: |
             adb install android/app/build/outputs/apk/release/app-release.apk
             adb logcat -c
-            node e2e/trip.mjs > e2e/out/run.txt 2>&1; echo $? > e2e/out/code.txt; cat e2e/out/run.txt; adb logcat -d > e2e/out/logcat.txt; adb logcat -d --pid=$(adb shell pidof com.ibmael.wheretowork) > e2e/out/app.txt; adb exec-out screencap -p > e2e/out/last.png; exit $(cat e2e/out/code.txt)
+            node e2e/trip.mjs > e2e/out/run.txt 2>&1; echo $? > e2e/out/code.txt; cat e2e/out/run.txt; adb logcat -d > e2e/out/logcat.txt; adb logcat -d --pid=$(adb shell pidof com.ibmael.wheretowork) > e2e/out/app.txt; adb exec-out screencap -p > e2e/out/last.png; (adb shell settings get secure location_mode; adb shell dumpsys package com.ibmael.wheretowork | grep -E 'permission.*(LOCATION|NOTIF)'; adb shell dumpsys activity activities | grep -i resumed; adb shell dumpsys location | head -150) > e2e/out/place.txt; exit $(cat e2e/out/code.txt)
       - name: Keep the pictures and the report on their own branch
         if: always()
         run: |

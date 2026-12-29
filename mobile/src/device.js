@@ -6,8 +6,10 @@ import {
   hasLocationServicesEnabled,
   LocationAccuracy,
   LocationProfile,
+  LocationProvider,
   requestForegroundPermissions,
   requestNotificationPermissions,
+  setLocationProvider,
   stopBackgroundSession,
   watchPosition,
 } from 'expo-location/next';
@@ -24,16 +26,50 @@ const toFix = p => ({
 });
 const fresh = p => Date.now() - p.timestamp < OLD;
 
+/** Steps for the phone's own log, without the place itself. */
+const note = step => console.info(`[place] ${step}`);
+const PATIENCE = 12_000;
+/** The first new position, from whichever way of asking answers first. Null after a while: a request can stay without any answer. */
+async function firstPosition() {
+  let watching, clock;
+  const profile = LocationProfile.OTHER_NAVIGATION;
+  try {
+    return await new Promise((ok, fail) => {
+      clock = setTimeout(ok, PATIENCE, null);
+      const take = p => p && fresh(p) && ok(p);
+      getPosition({ profile, timeout: 10, maxCachedAge: 10 }).then(take, e => note(`asking failed: ${e.message}`));
+      try {
+        watching = watchPosition({ profile, onPosition: take, onError: e => note(`watching failed: ${e.message}`) });
+      } catch (e) {
+        fail(e);
+      }
+    });
+  } finally {
+    clearTimeout(clock);
+    watching?.dispose();
+  }
+}
+
 /** Where the phone is now, or the reason why it does not say: 'refused', 'rough', 'off' or 'silent'. */
 export async function whereAmI() {
+  note('permission');
   const { granted, accuracy } = await requestForegroundPermissions();
+  note(`permission ${granted} ${accuracy}`);
   if (!granted) return { why: 'refused' };
   if (accuracy !== LocationAccuracy.FULL) return { why: 'rough' };
   if (!hasLocationServicesEnabled() && !(await enableLocationServices().catch(() => false))) return { why: 'off' };
   try {
-    const p = await getPosition({ profile: LocationProfile.OTHER_NAVIGATION, timeout: 20, maxCachedAge: 10 });
-    return fresh(p) ? { fix: toFix(p) } : { why: 'silent' };
-  } catch {
+    let p = await firstPosition();
+    if (!p) {
+      note('no answer, asking the phone without Google');
+      setLocationProvider(LocationProvider.Android());
+      p = await firstPosition();
+      if (!p) setLocationProvider(LocationProvider.Fallback([LocationProvider.Gms(), LocationProvider.Android()]));
+    }
+    note(p ? 'found' : 'silent');
+    return p ? { fix: toFix(p) } : { why: 'silent' };
+  } catch (e) {
+    note(e.message);
     return { why: 'silent' };
   }
 }
