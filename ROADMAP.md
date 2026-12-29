@@ -10,7 +10,7 @@
 
 ## In trial
 
-- An Android app: the map, the search, and directions that go on with the screen off
+- An Android app: the map, the search, directions that go on with the screen off, accounts, applying and the dashboard
 
 ## Known limits
 

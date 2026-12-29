@@ -104,7 +104,7 @@ export function Company({ onPick, onPane }) {
           ]}
         />
       </Rise>
-      {pane === 'cv' ? <Apply key={c.slug} company={c} /> : <Way onPick={onPick} />}
+      {pane === 'cv' ? <Apply key={`cv ${c.slug}`} company={c} /> : <Way onPick={onPick} />}
     </View>
   );
 }

@@ -126,12 +126,17 @@ each turn of the walk to the company, with the arrival time and a voice when the
 
 ## The Android app
 
-`mobile/` has the map, the search and the way there. Accounts and applying are still on the site only.
+`mobile/` has the map, the search, the way there, and the visitor's account: signing up with a CV, applying, and following the answers.
+It uses the same accounts and the same server code as the site.
 
 - **With the screen off.** Android lets an app follow the phone only while it shows a notification, so the notification carries the
   next direction and is readable on the lock screen. It leaves when the visitor arrives or stops.
+- **Applying.** The letter is written from the CV on the phone, then opens in the visitor's own mail app with the CV attached. They press send
+  there, and tell the app when they did. The app cannot see whether a letter left, and never asks for access to their mail.
+- **Signing in.** The session is kept in Android's encrypted store. A forgotten password is confirmed by Google on the site, at `/?forgot`.
 - **Permissions.** The precise place while the app is in use, and notifications. It never asks for the place "all the time".
-- **Built on GitHub.** `.github/workflows/android.yml` builds the app, then goes a whole trip on an emulator with the screen locked.
+- **Built on GitHub.** `.github/workflows/android.yml` builds the app, goes a whole trip on an emulator with
+  the screen locked, and on another one signs up, applies and follows up against a server of its own.
   Every push to `main` that changes the app replaces the file in Releases.
 - **Trial signature.** The file is signed with React Native's public test key. A real key is needed before Google Play, and people who
   have the trial version will have to install the app again then.

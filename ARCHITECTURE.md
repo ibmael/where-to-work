@@ -38,15 +38,19 @@ the map. An animation or a request that finishes late compares them and stops.
 
 ## The phone app: `mobile/`
 
-React Native with Expo. Files in `desk/` that know nothing about a page are used by both: `trip-*.js`, `company-list.js`, `english.js`
-and the data. They must stay free of `window`, `document` and `localStorage`.
+React Native with Expo. Files in `desk/` that know nothing about a page are used by both: `trip-*.js`, `company-list.js`, `english.js`,
+`application-record.js`, `account-words.js`, `cv-letter.js`, `cv-text.js`, `geo.js` and the data. They must stay free of `window`, `document` and `localStorage`.
 
 | File | Holds |
 |---|---|
 | `src/engine.js` | One trip from choosing the way to the door. It gets the voice, the clock and the plans from outside, so Node can test it |
 | `src/device.js` | The phone: its place, its voice, vibration, and the notification |
 | `src/trip.js` | Joins the two, and tells the screens when to draw |
-| `src/city-map.js`, `list.js`, `way.js` | The map, the companies, and the way there |
+| `src/city-map.js`, `list.js`, `company.js`, `way.js` | The map, the companies, one company, and the way there |
+| `src/api.js`, `account.js` | The accounts API with a session kept in the encrypted store, and what is known about the visitor |
+| `src/letters.js`, `apply.js`, `reader.js` | The letter, handing it to the mail app, and reading the CV in a hidden page |
+| `src/board.js`, `gate.js`, `me.js` | The applications, signing in, and the account |
+| `src/screen.js`, `motion.js`, `opening.js`, `cheer.js` | Where the visitor is, and how things move. Every movement has a still version |
 
 **Positions move the trip, never a timer.** Android stops the timers of an app when the screen is off, but it keeps sending positions
 while the notification is shown.
