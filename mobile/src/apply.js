@@ -4,6 +4,7 @@ import { Animated, Linking, ScrollView, Share, StyleSheet, View } from 'react-na
 import { recordIn } from '../../desk/application-record.js';
 import { account, applied, record, refresh, useAccount } from './account';
 import { doorsOf } from './doors';
+import { askToRing } from './bell';
 import { draftOf, keepDraft, notSent, openMail, prepare, sent } from './letters';
 import { Rise, still, to as move } from './motion';
 import { cheer, goTo, signInFor } from './screen';
@@ -82,6 +83,7 @@ function Elsewhere({ company, open }) {
       if (!ok) return (refuse(), setFailed(true));
       done();
       cheer(company.slug);
+      askToRing(T);
     };
   return (
     <View style={styles.box}>
@@ -247,6 +249,7 @@ function Asked({ company, pending }) {
           setBusy(false);
           ok ? done() : refuse();
           setFailed(!ok);
+          if (ok) askToRing(T);
         }}
       />
       <Button icon="Undo2" label={T('لسه، ارجع للرسالة')} onPress={notSent} />

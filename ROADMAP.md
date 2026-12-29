@@ -7,10 +7,11 @@
 - Accounts with a CV, a letter written from it, and sending from the visitor's own Gmail
 - A dashboard: who was contacted, who answered, and who to follow up
 - Changing a password, and recovering one through Google
+- One account for the site and the phone app: applications, CV, saved companies and interview times
 
 ## In trial
 
-- An Android app: the map, the search, directions that go on with the screen off, accounts, applying and the dashboard
+- An Android app: the map, the search, directions that go on with the screen off, accounts, applying, the dashboard, reminder letters, and notices before interviews and follow-ups
 
 ## Known limits
 
@@ -21,7 +22,7 @@
 
 ## Next
 
-1. The phone app: accounts and applying, a signing key of its own, and Google Play
+1. The phone app: a signing key of its own, and Google Play
 2. Google's review of the app
 3. A licensed source of aerial photos, and a routing server of our own
 4. A way for people to report a wrong company

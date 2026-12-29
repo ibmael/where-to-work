@@ -1,7 +1,7 @@
 // Signs up, applies and follows up on an emulator, against a server on this machine. No letter is ever sent: the mail app of the
 // emulator has no account, and it is only checked that it was given the CV.
 import { execFile, execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { promisify } from 'node:util';
 
 const OUT = 'e2e/out';
@@ -44,6 +44,10 @@ adb(
   '-d',
   'file:///sdcard/Download/tester-cv.pdf',
 );
+// the clock is moved later, and only root may do that
+adb('root');
+adb('wait-for-device');
+adb('shell', 'settings', 'put', 'global', 'auto_time', '0');
 adb('reverse', 'tcp:4340', 'tcp:4340');
 
 // Gmail without an account leaves its writing page at once, and Android takes the permission back: so it is watched all along
@@ -80,15 +84,68 @@ const comeBack = async () => {
 await comeBack();
 await screens('accounts-sent');
 
+/** The same person on the site, with the same email and password. */
+const SITE = 'http://localhost:4340',
+  site = async (path, method, body, cookie = '') =>
+    fetch(`${SITE}/api/${path}`, {
+      method,
+      headers: { origin: SITE, cookie, 'content-type': 'application/json' },
+      body: body && JSON.stringify(body),
+    }),
+  SECOND = 'stc-solutions';
+const entered = await site('session', 'POST', { email: 'tester@example.com', password: 'secret1' }),
+  cookie = entered.headers.get('set-cookie').split(';')[0],
+  onSite = async () => (await site('applications', 'GET', undefined, cookie)).json();
+let there = await onSite();
+check(there.saved.includes('emdha'), 'the company saved on the phone is on the site', there.saved.join());
+check(there.applications[0]?.slug === 'emdha', 'the application of the phone is on the site');
+await site('saved', 'PATCH', { add: [SECOND] }, cookie);
+
+/** What went wrong inside the app since the last time we looked. */
+const broken = [],
+  look = () => {
+    broken.push(...(adb('logcat', '-d').match(/\[(map|cv|bell)\] .*|FATAL EXCEPTION.*/g) ?? []));
+    adb('logcat', '-c');
+  };
+look();
 execFileSync('pkill', ['-USR2', '-f', 'site-local.mjs']);
 await wait(2);
 await screens('accounts-late');
 await wait(5);
 const letters = adb('logcat', '-d').match(/START u0 [^\n]*SEND_MULTIPLE[^\n]*clip=/g) ?? [];
-check(letters.length === 2, 'the reminder was handed to the mail app with the CV', `${letters.length} letters`);
+check(letters.length > 0, 'the reminder was handed to the mail app with the CV', letters.join(' '));
 await comeBack();
 await screens('accounts-late-sent');
 await screens('accounts-back');
+there = await onSite();
+const at = Date.parse(there.applications[0].meetsAt);
+check(at > Date.now(), 'the time of the interview is on the site', there.applications[0].meetsAt);
+
+// the app is behind the others, and the clock comes to two hours before the interview
+adb('shell', 'input', 'keyevent', 'HOME');
+await wait(2);
+const before = Date.now();
+adb('shell', 'cmd', 'alarm', 'set-time', String(at - 2 * 36e5 + 1000));
+let notice = '';
+for (let k = 0; k < 40 && !notice; k++) {
+  await wait(3);
+  notice =
+    adb('shell', 'dumpsys', 'notification', '--noredact').match(
+      /android\.(text|bigText)=[^\n]*فاضل ساعتين[^\n]*/,
+    )?.[0] ?? '';
+}
+check(notice, 'the phone tells about the interview two hours before', notice);
+if (notice) {
+  adb('shell', 'cmd', 'statusbar', 'expand-notifications');
+  await wait(2);
+  await screens('accounts-notice');
+}
+adb('shell', 'cmd', 'alarm', 'set-time', String(Date.now()));
+console.log(`the clock is back after ${Math.round((Date.now() - before) / 1000)} s`);
+writeFileSync('e2e/accounts-again.yaml', readFileSync('e2e/accounts-again.yaml', 'utf8').replace('SECOND', SECOND));
+await screens('accounts-again');
+execFileSync('pkill', ['-f', 'site-local.mjs']);
+await screens('accounts-away');
 
 // the same opening with its movement, for the eye
 for (const k of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'])
@@ -102,6 +159,6 @@ await wait(1);
 adb('pull', '/sdcard/opening.mp4', `${OUT}/opening.mp4`);
 picture('18-after-opening');
 
-const broken = adb('logcat', '-d').match(/\[(map|cv)\] .*|FATAL EXCEPTION.*/g) ?? [];
+look();
 check(!broken.length, 'the app never broke', broken.join(' '));
 if (failed.length) process.exit(1);

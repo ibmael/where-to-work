@@ -1,11 +1,23 @@
 /* What the visitor applied to, who answered, and what waits for them. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { answered, byChannel, due, isMail, live, recordIn, twoWeeks, waits } from '../../desk/application-record.js';
+import {
+  answered,
+  byChannel,
+  due,
+  isMail,
+  live,
+  meets,
+  recordIn,
+  riyadh,
+  twoWeeks,
+  waits,
+} from '../../desk/application-record.js';
 import { change, drop, refresh, useAccount } from './account';
 import { Again } from './again';
+import { Meeting } from './meeting';
 import { Rise, still, to, useCount } from './motion';
-import { goTo, pick, useScreen } from './screen';
+import { goTo, looked, pick, useScreen } from './screen';
 import { settings } from './settings';
 import { done, refuse, tick } from './touch';
 import { useTrip } from './trip';
@@ -169,6 +181,7 @@ function Row({ a, open, onOpen, onRemind, today }) {
               {a.email}
             </Say>
           )}
+          {a.status === 'Interview' && <Meeting a={a} />}
           {due(a, today) && (
             <Button testID="again" kind="main" icon="Send" label={T('ابعت تذكير')} onPress={onRemind} />
           )}
@@ -248,7 +261,7 @@ function Empty({ title, words, button, icon, onPress }) {
 
 export function Board({ top, bottom }) {
   const { T, all: companies } = useTrip(),
-    { email, known, applications, today } = useAccount(),
+    { email, known, applications, today, away } = useAccount(),
     [tab, setTab] = useState('all'),
     [open, setOpen] = useState(null),
     [pulling, setPulling] = useState(false),
@@ -257,7 +270,15 @@ export function Board({ top, bottom }) {
     tabsAt = useRef(0),
     aims = useRef(false),
     a = useMemo(() => applications.filter(live), [applications]);
-  useScreen();
+  const { look } = useScreen();
+  useEffect(() => {
+    if (!look || !known) return;
+    looked();
+    if (look.tab === 'due' && look.id) return setReminds(look.id);
+    setReminds(null);
+    setTab(look.tab);
+    setOpen(look.id ?? null);
+  }, [look, known]);
   const TABS = [
     ['all', T('الكل'), () => true],
     ['wait', T('مستني رد'), waits],
@@ -290,7 +311,21 @@ export function Board({ top, bottom }) {
       </View>
     );
   const late = a.find(x => x.id === reminds && due(x, today));
-  if (late) return <Again key={late.id} a={late} today={today} room={room} onBack={() => setReminds(null)} />;
+  if (late)
+    return (
+      <Again
+        key={late.id}
+        a={late}
+        today={today}
+        room={room}
+        onBack={() => setReminds(null)}
+        onSent={() => {
+          setReminds(null);
+          // the last one of them: an empty list would be left
+          if (a.filter(x => due(x, today)).length < 2) setTab('all');
+        }}
+      />
+    );
   const { pending } = settings,
     aim = () =>
       aims.current && page.current?.scrollToOffset({ offset: Math.max(0, tabsAt.current - 12), animated: !still.on }),
@@ -339,6 +374,8 @@ export function Board({ top, bottom }) {
     );
   const n = f => a.filter(f).length,
     talks = a.filter(x => ['Interview', 'Offer'].includes(x.status)),
+    talkOf = x =>
+      meets(x) && (meets(x) > Date.now() ? riyadh.words(meets(x), settings.lang) : T('ميعادها عدّى. قول إيه اللي حصل')),
     later = a.filter(x => due(x, today)),
     rows = a
       .filter(TABS.find(([id]) => id === tab)[2])
@@ -371,6 +408,11 @@ export function Board({ top, bottom }) {
           <Say face="title" size={26} accessibilityRole="header">
             {T('تقديماتي')}
           </Say>
+          {away && (
+            <Say size={13} color={C.soft} accessibilityLiveRegion="polite" testID="away">
+              {T('مفيش اتصال دلوقتي. دي آخر نسخة محفوظة على الموبايل.')}
+            </Say>
+          )}
           <View style={styles.counts}>
             <Count n={a.length} name={T('قدّمت')} />
             <Count n={n(waits)} name={T('مستنيين رد')} />
@@ -387,7 +429,9 @@ export function Board({ top, bottom }) {
                   at={k}
                   icon="Sparkles"
                   name={x.company}
-                  words={x.nextStep || (x.status === 'Offer' ? T('جالك عرض، ردّ عليهم') : T('جهّز للمقابلة'))}
+                  words={
+                    talkOf(x) || x.nextStep || (x.status === 'Offer' ? T('جالك عرض، ردّ عليهم') : T('جهّز للمقابلة'))
+                  }
                   onPress={() => show('reply', x.id)}
                 />
               ))}

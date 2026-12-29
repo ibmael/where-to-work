@@ -1,8 +1,9 @@
 /* The visitor's own page: their email, their CV, the language, and leaving. */
 import { useEffect, useState } from 'react';
-import { BackHandler, Linking, StyleSheet, View } from 'react-native';
+import { AppState, BackHandler, Linking, StyleSheet, View } from 'react-native';
 import app from '../app.json';
 import { account, erase, leave, refresh, useAccount } from './account';
+import { letRing, rings } from './bell';
 import { Forgot, Gate, NewCv, NewPassword } from './gate';
 import { Rise } from './motion';
 import { SITE } from './site';
@@ -33,7 +34,15 @@ export function Me() {
     [forgot, setForgot] = useState(''),
     [sure, setSure] = useState(false),
     [busy, setBusy] = useState(''),
-    [failed, setFailed] = useState(false);
+    [failed, setFailed] = useState(false),
+    [loud, setLoud] = useState(true);
+  useEffect(() => {
+    const look = () => rings().then(setLoud);
+    look();
+    // the answer may have been changed in the phone's settings
+    const back = AppState.addEventListener('change', now => now === 'active' && look());
+    return () => back.remove();
+  }, []);
   useEffect(() => {
     if (!step) return;
     const back = BackHandler.addEventListener('hardwareBackPress', () => (setStep(''), true));
@@ -105,6 +114,12 @@ export function Me() {
       {!cv && <NewCv />}
       {tongue}
       <View style={styles.card}>
+        <Row
+          icon="Bell"
+          name={T('التنبيهات')}
+          words={loud ? T('شغّالة: المقابلات والمتابعة') : T('مقفولة. اضغط عشان تشغّلها')}
+          onPress={() => letRing(T).then(rings).then(setLoud)}
+        />
         <Row icon="KeyRound" name={T('غيّر كلمة السر')} onPress={() => setStep('pass')} />
         <Row
           icon="ShieldCheck"

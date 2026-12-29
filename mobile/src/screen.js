@@ -1,4 +1,6 @@
 /* Where the visitor is in the app: the tab, the side of the company, and what they were doing before they had to sign in. */
+import { flip } from '../../desk/saved.js';
+import { tellSaved } from './account.js';
 import { settings, keep } from './settings.js';
 import { SITE } from './site.js';
 import { store } from './store.js';
@@ -13,11 +15,15 @@ const box = store({
   sent: null,
   opened: false,
   mailed: null,
+  look: null,
   version: 0,
 });
 export const screen = box.state;
 export const useScreen = box.use;
 
+/** A notice was pressed: the applications open at what it was about. */
+export const lookAt = look => box.set({ tab: 'work', look });
+export const looked = () => box.set({ look: null });
 export const goTo = tab => box.set({ tab });
 export const showPane = pane => box.set({ pane });
 export const show = shown => box.set({ shown });
@@ -41,8 +47,9 @@ export const cheer = slug => box.set({ sent: slug });
 
 export const isSaved = slug => settings.saved.includes(slug);
 export const toggleSaved = slug => {
-  keep({ saved: isSaved(slug) ? settings.saved.filter(s => s !== slug) : [slug, ...settings.saved] });
+  keep(flip(settings, slug));
   box.set({ version: screen.version + 1 });
+  tellSaved();
 };
 export const setPending = pending => {
   keep({ pending });

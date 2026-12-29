@@ -13,7 +13,7 @@ import { done, refuse } from './touch';
 import { useTrip } from './trip';
 import { Button, C, Field, Icon, Say } from './ui';
 
-export function Again({ a, today, room, onBack }) {
+export function Again({ a, today, room, onBack, onSent }) {
   const { T } = useTrip(),
     { ago } = recordIn(T),
     [mail, setMail] = useState(null),
@@ -64,7 +64,7 @@ export function Again({ a, today, room, onBack }) {
     left = during(async () => {
       if (!(await sentAgain(a))) return 'down';
       done();
-      onBack();
+      onSent();
       return '';
     }),
     edit = change => {

@@ -21,7 +21,7 @@ const FAKES = {
   'expo-secure-store': `const { secret } = globalThis.phone;
     export const getItemAsync = async k => secret.get(k) ?? null, setItemAsync = async (k, v) => void secret.set(k, v), deleteItemAsync = async k => void secret.delete(k);`,
   '@react-native-async-storage/async-storage': `const { kept } = globalThis.phone;
-    export default { getItem: async k => kept.get(k) ?? null, setItem: async (k, v) => void kept.set(k, v) };`,
+    export default { getItem: async k => kept.get(k) ?? null, setItem: async (k, v) => void kept.set(k, v), removeItem: async k => void kept.delete(k) };`,
   'expo-document-picker': 'export const getDocumentAsync = async () => globalThis.phone.choice;',
   'expo-file-system': `const { files } = globalThis.phone;
     export const Paths = { cache: 'cache' };
@@ -244,4 +244,61 @@ test('says when there is no address to remind', async () => {
   await join();
   await app.record({ slug: 'no-mail-here', name: 'Quiet' }, 'Company site');
   assert.equal((await letters.prepareAgain(app.applied('no-mail-here'))).why, 'none');
+});
+
+test('has the same saved companies on the phone and on the site', async () => {
+  screen.toggleSaved('emdha'); // before there is an account
+  const email = await join();
+  await app.tellSaved();
+  const onSite = async () =>
+    (
+      await db.query('select slug from saved s join users u on u.id = s.user_id where email = $1 order by slug', [
+        email,
+      ])
+    ).rows.map(r => r.slug);
+  assert.deepEqual(await onSite(), ['emdha']);
+  // the site marks another one and takes the first away
+  await db.query("update saved set slug = 'elm' where slug = 'emdha'");
+  await app.refresh();
+  assert.deepEqual(settings.saved, ['elm']);
+  // a change without the network waits, and is not lost to the older list
+  p.online = false;
+  screen.toggleSaved('stc');
+  screen.toggleSaved('elm');
+  await app.refresh();
+  assert.deepEqual(settings.saved, ['stc']);
+  p.online = true;
+  await app.refresh();
+  await app.tellSaved();
+  assert.deepEqual(await onSite(), ['stc']);
+  assert.deepEqual(settings.waits, {});
+  await app.leave();
+  assert.deepEqual(settings.saved, [], 'they leave with their owner');
+  assert.equal(await app.enter(false, email, 'secret1', null), '');
+  assert.deepEqual(settings.saved, ['stc'], 'and come back with them');
+});
+
+test('opens the applications without the network, and leaves none of them after signing out', async () => {
+  const email = await join();
+  await app.record(EMDHA, 'Company site');
+  Object.assign(app.account, { email: undefined, applications: [], known: false }); // the app was closed
+  p.online = false;
+  await app.wake();
+  assert.equal(app.account.email, email);
+  assert.equal(app.account.applications.length, 1);
+  assert.equal(app.account.away, true);
+  p.online = true;
+  await app.refresh();
+  assert.equal(app.account.away, false);
+  await app.leave();
+  assert.ok(![...p.kept.values()].join().includes('Emdha'));
+});
+
+test('keeps the time of an interview', async () => {
+  await join();
+  await app.record(EMDHA, 'Company site');
+  const at = new Date(Math.floor(Date.now() / 6e4) * 6e4 + 3 * 864e5).toISOString();
+  assert.equal(await app.change('emdha', { meetsAt: at }), true);
+  assert.equal(app.applied('emdha').status, 'Interview');
+  assert.equal(Date.parse(app.applied('emdha').meetsAt), Date.parse(at));
 });

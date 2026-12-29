@@ -13,7 +13,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { refresh, wake } from './src/account';
+import { refresh, useAccount, wake } from './src/account';
+import { planNotices, usePressed } from './src/bell';
 import { Board } from './src/board';
 import { Cheer } from './src/cheer';
 import { CityMap, Safe } from './src/city-map';
@@ -23,7 +24,7 @@ import { Me } from './src/me';
 import { readStill, Rise } from './src/motion';
 import { Opening } from './src/opening';
 import { Reader } from './src/reader';
-import { back, cheer, goTo, readMailed, useScreen } from './src/screen';
+import { back, cheer, goTo, lookAt, readMailed, useScreen } from './src/screen';
 import { keep, loadSettings, settings } from './src/settings';
 import { Sheet } from './src/sheet';
 import { Tabs, TABS } from './src/tabs';
@@ -34,7 +35,14 @@ Splash.preventAutoHideAsync().catch(() => {});
 Splash.setOptions({ fade: true, duration: 250 });
 
 function Screen() {
-  const { T, rtl, state } = useTrip(),
+  const {
+      T,
+      rtl,
+      state,
+      settings: { lang },
+    } = useTrip(),
+    { applications, known } = useAccount(),
+    { look, taken } = usePressed(),
     { company, moving } = state,
     { tab, pane, sent, opened } = useScreen(),
     room = useSafeAreaInsets(),
@@ -68,6 +76,15 @@ function Screen() {
       awake = AppState.addEventListener('change', now => now === 'active' && refresh());
     return () => (shown.remove(), hidden.remove(), awake.remove());
   }, []);
+  // an application that was changed anywhere, or another language, changes what the phone will say later
+  useEffect(() => {
+    if (known) planNotices(applications, T, lang);
+  }, [applications, known, lang]);
+  useEffect(() => {
+    if (!look) return;
+    taken();
+    if (!moving) lookAt(look);
+  }, [look]);
   // a letter needs the whole height, and a way needs the map
   useEffect(() => {
     Keyboard.dismiss();

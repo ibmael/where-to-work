@@ -1,0 +1,23 @@
+# The phone still knows the visitor after the app was closed, and shows the company that was saved on the site.
+appId: com.ibmael.wheretowork
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: { id: 'tab-me' }
+    timeout: 60000
+- tapOn: { id: 'only-saved' }
+- waitForAnimationToEnd: { timeout: 4000 }
+- extendedWaitUntil:
+    visible: { id: 'company-SECOND' }
+    timeout: 20000
+- takeScreenshot: 15-saved
+- assertVisible: { id: 'company-emdha' }
+- tapOn: { id: 'tab-me' }
+- extendedWaitUntil:
+    visible: 'tester@example.com'
+    timeout: 20000
+- takeScreenshot: 16-me
+- tapOn: { id: 'lang-en' }
+- waitForAnimationToEnd: { timeout: 4000 }
+- takeScreenshot: 17-english

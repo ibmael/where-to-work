@@ -13,26 +13,16 @@ appId: com.ibmael.wheretowork
 - tapOn: { id: 'set-Interview' }
 - waitForAnimationToEnd: { timeout: 6000 }
 - takeScreenshot: 14-interview
-# the phone still knows the visitor after the app was closed
-- stopApp
-- launchApp
+- scrollUntilVisible: { element: { id: 'set-meets' }, centerElement: true }
+- tapOn: { id: 'set-meets' }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: 14-interview-day
+- tapOn: 'تمام'
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: 14-interview-hour
+- tapOn: 'تمام'
 - extendedWaitUntil:
-    visible: { id: 'tab-me' }
-    timeout: 60000
-- tapOn: { id: 'only-saved' }
-- waitForAnimationToEnd: { timeout: 4000 }
-- takeScreenshot: 15-saved
-- assertVisible: { id: 'company-emdha' }
-- tapOn: { id: 'tab-me' }
-- extendedWaitUntil:
-    visible: 'tester@example.com'
+    visible: '.*10:00.*'
     timeout: 20000
-- takeScreenshot: 16-me
-- tapOn: { id: 'lang-en' }
 - waitForAnimationToEnd: { timeout: 4000 }
-- takeScreenshot: 17-english
-- scrollUntilVisible: { element: { id: 'leave' } }
-- tapOn: { id: 'leave' }
-- extendedWaitUntil:
-    visible: { id: 'gate-new' }
-    timeout: 20000
+- takeScreenshot: 14-interview-set

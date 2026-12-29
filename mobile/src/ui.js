@@ -3,12 +3,14 @@
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
 import ArrowRight from 'lucide-react-native/icons/arrow-right';
 import ArrowUp from 'lucide-react-native/icons/arrow-up';
+import Bell from 'lucide-react-native/icons/bell';
 import Bookmark from 'lucide-react-native/icons/bookmark';
 import BookmarkCheck from 'lucide-react-native/icons/bookmark-check';
 import Briefcase from 'lucide-react-native/icons/briefcase';
 import BriefcaseBusiness from 'lucide-react-native/icons/briefcase-business';
 import Building2 from 'lucide-react-native/icons/building-2';
 import Bus from 'lucide-react-native/icons/bus';
+import CalendarClock from 'lucide-react-native/icons/calendar-clock';
 import Car from 'lucide-react-native/icons/car';
 import Check from 'lucide-react-native/icons/check';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
@@ -77,12 +79,14 @@ const ICONS = {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Bell,
   Bookmark,
   BookmarkCheck,
   Briefcase,
   BriefcaseBusiness,
   Building2,
   Bus,
+  CalendarClock,
   Car,
   Check,
   ChevronDown,

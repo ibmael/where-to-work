@@ -1,37 +1,55 @@
 /* The visitor's account: who they are, their CV and what they applied to. The record itself is on the site. */
-import { due } from '../../desk/application-record.js';
+import { due, riyadh } from '../../desk/application-record.js';
+import { news, together, told } from '../../desk/saved.js';
 import * as api from './api.js';
 import { clearPdf, keepPdf } from './files.js';
-import { keep, settings } from './settings.js';
+import { keep, keepLast, readLast, settings } from './settings.js';
 import { store } from './store.js';
 
-/** `email` is null when nobody is signed in, and undefined while the accounts do not answer. `known` is true once we have looked. */
-const box = store({ email: undefined, known: false, cv: null, today: '', applications: [] });
+/** `email` is null when nobody is signed in, and undefined while the accounts do not answer. `known` is true once we have looked,
+    and `away` while what is shown was read earlier. */
+const box = store({ email: undefined, known: false, cv: null, today: '', applications: [], away: false });
 export const account = box.state;
 export const useAccount = box.use;
 
 const why = r => (r?.ok ? '' : (r?.json?.error ?? 'down'));
 let file = null;
-/** Everything of one person leaves with them. */
-const out = async () => {
+/** Everything of one person leaves with them. When the session only ended, a bookmark that the account does not know yet waits. */
+const out = async ended => {
   file = null;
   clearPdf();
-  keep({ pending: null });
+  const waits = ended ? Object.fromEntries(Object.entries(settings.waits).filter(([, on]) => on)) : {};
+  keep({ pending: null, saved: Object.keys(waits), waits });
+  keepLast(null);
   await api.forget();
   box.set({ email: null, known: true, cv: null, applications: [] });
 };
 
+/** Tells the account which companies were marked here. Without the network they wait for the next time. */
+export async function tellSaved() {
+  const sent = settings.waits,
+    body = api.signedIn() && news(sent);
+  if (!body) return;
+  const r = await api.ask('saved', { method: 'PATCH', body, time: 8000 });
+  if (r?.ok) keep({ waits: told(settings.waits, sent) });
+}
+
 export async function refresh() {
   if (!api.signedIn()) return box.set({ email: null, known: true, cv: null, applications: [] });
   const r = await api.ask('applications');
-  if (r?.ok && r.json && !r.json.email) return out(); // the session ended after its 30 days
-  if (!r?.ok || !r.json) return box.set({ known: true }); // what was read before stays on the screen
-  const { email, cv, today, applications } = r.json;
-  box.set({ email, known: true, cv, today, applications });
+  if (r?.ok && r.json && !r.json.email) return out(true); // the session ended after its 30 days
+  // what was read before stays on the screen, and the days go on
+  if (!r?.ok || !r.json) return box.set({ known: true, away: true, today: riyadh.day(Date.now()) });
+  const { email, cv, today, applications, saved = [] } = r.json;
+  keep({ saved: together(saved, settings.waits) });
+  keepLast({ email, cv, applications });
+  box.set({ email, known: true, cv, today, applications, away: false });
+  tellSaved();
 }
 /** Called once, when the app opens. */
 export const wake = async () => {
-  await api.wake();
+  const last = (await api.wake()) && (await readLast());
+  if (last?.email) box.set({ ...last, today: riyadh.day(Date.now()), known: true });
   await refresh();
 };
 
@@ -69,6 +87,7 @@ export async function cvFile() {
 }
 /** Leaving works without the network too: the phone forgets the session either way. */
 export async function leave() {
+  await tellSaved();
   await api.ask('session', { method: 'DELETE', time: 6000 });
   await out();
 }
@@ -90,13 +109,14 @@ export async function mailbox(slug) {
 
 const changed = async (method, body) => {
   const r = await api.ask('applications', { method, body });
-  if (r?.status === 401) await out();
+  if (r?.status === 401) await out(true);
   else if (r?.ok) await refresh();
   return !!r?.ok;
 };
 export const record = (company, source, { to, subject } = {}) =>
   changed('POST', { company: company.name, slug: company.slug, source, email: to, subject });
-export const change = (id, { status, followedUp }) => changed('PATCH', { slug: id, status, followedUp });
+export const change = (id, { status, followedUp, meetsAt }) =>
+  changed('PATCH', { slug: id, status, followedUp, meetsAt });
 export const drop = id => changed('DELETE', { slug: id });
 
 export const applied = slug => account.applications.find(a => a.slug === slug);

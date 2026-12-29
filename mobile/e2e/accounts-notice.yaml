@@ -1,0 +1,10 @@
+# The notice before the interview is pressed, and the app opens at that company.
+appId: com.ibmael.wheretowork
+---
+- takeScreenshot: 25-notice
+- tapOn: '.*فاضل ساعتين.*'
+- extendedWaitUntil:
+    visible: { id: 'set-meets' }
+    timeout: 60000
+- waitForAnimationToEnd: { timeout: 5000 }
+- takeScreenshot: 26-from-notice

@@ -1,11 +1,11 @@
 /* What the dashboard looks like. Nothing here changes the record. */
-import { left, meets } from '../badge.js';
+import { left } from '../badge.js';
 import { esc, i } from '../dom.js';
 import { LANG, T } from '../lang.js';
 import * as mine from '../mine.js';
 import { OWNER } from '../owner.js';
 import { num } from '../panel/shared.js';
-import { STATE, ago, answered, byChannel, channelOf, isMail, live, riyadh, twoWeeks, waits } from './record.js';
+import { STATE, ago, answered, byChannel, channelOf, isMail, live, meets, riyadh, twoWeeks, waits } from './record.js';
 
 const link = t => (t ?? '').match(/https?:\/\/[^\s,)]+/)?.[0];
 /** Which account this is: the address the visitor's CV goes out from. */

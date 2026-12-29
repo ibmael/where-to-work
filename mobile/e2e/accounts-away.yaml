@@ -1,0 +1,20 @@
+# The accounts do not answer: the applications still open, and leaving still works.
+appId: com.ibmael.wheretowork
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: { id: 'tab-work' }
+    timeout: 60000
+- tapOn: { id: 'tab-work' }
+- extendedWaitUntil:
+    visible: { id: 'away' }
+    timeout: 40000
+- takeScreenshot: 27-no-connection
+- scrollUntilVisible: { element: { id: 'row-emdha' } }
+- tapOn: { id: 'tab-me' }
+- scrollUntilVisible: { element: { id: 'leave' } }
+- tapOn: { id: 'leave' }
+- extendedWaitUntil:
+    visible: { id: 'gate-new' }
+    timeout: 20000

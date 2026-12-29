@@ -88,3 +88,13 @@ export const riyadh = {
       timeZone: 'Asia/Riyadh',
     }).format(at),
 };
+
+/** The deadline as the job search wrote it in the next step, such as "before 2026-12-29 22:33 Riyadh time". Without a clock time there is no countdown. */
+export const deadline = text => {
+  const m = (text ?? '').match(/(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d) Riyadh/);
+  const at = m ? Date.parse(`${m[1]}T${m[2]}:00+03:00`) : NaN;
+  return Number.isNaN(at) ? null : at;
+};
+
+/** The time of an interview: the one that was set for it, or the one in the words of the next step. */
+export const meets = a => (a.meetsAt ? Date.parse(a.meetsAt) : deadline(a.nextStep));

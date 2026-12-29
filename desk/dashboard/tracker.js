@@ -1,11 +1,10 @@
 /* What you applied to, who answered, and what waits for you today. The record is the job search folder; nothing is kept here. */
 import { T } from '../lang.js';
-import { meets } from '../badge.js';
 import { OWNER } from '../owner.js';
 import * as mine from '../mine.js';
 import { host, free, placer } from '../place.js';
 import { gate, WHY } from '../account.js';
-import { STATE, ago, answered, due as isDue, isMail, live, riyadh, waits } from './record.js';
+import { STATE, ago, answered, due as isDue, isMail, live, meets, riyadh, waits } from './record.js';
 import { erase, job, line, page, who } from './view.js';
 import { all, by, domain, hasSite } from '../companies.js';
 import { API, mails } from '../contacts.js';
