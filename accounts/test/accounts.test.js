@@ -355,3 +355,40 @@ test('changes a password only for someone who knows the current one', async () =
   assert.equal((await ask('applications', 'GET', undefined, { cookie })).body.email, 'change@example.com');
   assert.equal((await ask('applications', 'GET', undefined, { cookie: second })).body.email, null);
 });
+
+test('keeps the saved companies of an account, whichever device they come from', async () => {
+  const cookie = await join('saver@example.com'),
+    list = async () => (await ask('applications', 'GET', undefined, { cookie })).body.saved;
+  assert.deepEqual(await list(), []);
+  assert.equal((await ask('saved', 'PATCH', { add: ['elm', 'stc'] }, { cookie })).status, 204);
+  await ask('saved', 'PATCH', { add: ['elm', 'thiqah'], remove: ['stc'] }, { cookie });
+  assert.deepEqual((await list()).sort(), ['elm', 'thiqah']);
+  assert.equal((await ask('saved', 'PATCH', { add: 'elm' }, { cookie })).status, 400);
+  assert.equal((await ask('saved', 'PATCH', { add: Array(1001).fill('x') }, { cookie })).status, 400);
+  assert.equal((await ask('saved', 'PATCH', { add: ['elm'] })).status, 401);
+  const others = await join('other-saver@example.com');
+  assert.deepEqual((await ask('applications', 'GET', undefined, { cookie: others })).body.saved, []);
+});
+
+test('keeps when the interview is, and forgets it when there is none', async () => {
+  const cookie = await join('meets@example.com'),
+    read = async () => (await ask('applications', 'GET', undefined, { cookie })).body.applications[0],
+    patch = async body => (await ask('applications', 'PATCH', { slug: 'elm', ...body }, { cookie })).status,
+    at = new Date(Math.ceil(Date.now() / 1000) * 1000 + 5 * 864e5).toISOString();
+  await ask('applications', 'POST', one, { cookie });
+  assert.equal((await read()).meetsAt, '');
+  assert.equal(await patch({ meetsAt: at }), 204);
+  let a = await read();
+  assert.equal(Date.parse(a.meetsAt), Date.parse(at));
+  assert.equal(a.status, 'Interview');
+  assert.equal(a.followUpOn, '');
+  for (const meetsAt of ['tomorrow', '2026-01-01', '1999-01-01T10:00:00Z', 5])
+    assert.equal(await patch({ meetsAt }), 400);
+  assert.equal(await patch({ meetsAt: '' }), 204);
+  a = await read();
+  assert.equal(a.meetsAt, '');
+  assert.equal(a.status, 'Interview');
+  await patch({ meetsAt: at });
+  await patch({ status: 'Rejected' });
+  assert.equal((await read()).meetsAt, '');
+});

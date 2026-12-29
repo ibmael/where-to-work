@@ -45,3 +45,14 @@ alter table applications add column if not exists email text not null default ''
 alter table applications add column if not exists subject text not null default '';
 alter table applications add column if not exists reply text not null default '';
 alter table applications add column if not exists next_step text not null default '';
+
+-- When the interview is.
+alter table applications add column if not exists meets_at timestamptz;
+
+-- The companies a visitor marked, the same on the site and in the phone app.
+create table if not exists saved (
+  user_id bigint not null references users on delete cascade,
+  slug text not null,
+  saved_at timestamptz not null default now(),
+  primary key (user_id, slug)
+);

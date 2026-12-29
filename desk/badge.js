@@ -25,6 +25,9 @@ export const deadline = text => {
   return Number.isNaN(at) ? null : at;
 };
 
+/** The time of an interview: the one that was set for it, or the one in the words of the next step. */
+export const meets = a => (a.meetsAt ? Date.parse(a.meetsAt) : deadline(a.nextStep));
+
 const UNITS = {
   day: ['يوم', 'يومين', 'أيام'],
   hour: ['ساعة', 'ساعتين', 'ساعات'],

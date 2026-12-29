@@ -69,6 +69,15 @@ export function views(app) {
     chime();
   };
 
+  // coming back to the page, perhaps from the phone app: what was changed there is shown here
+  document.addEventListener('visibilitychange', async () => {
+    if (OWNER || document.hidden || Date.now() - read < 2e4) return;
+    read = Date.now();
+    await track.refresh(true);
+    drawList(false);
+    noted();
+    if (root.dataset.view === 'track' && !document.activeElement?.matches('input')) track.draw(views.track, true);
+  });
   setInterval(tick, 3e4);
 
   document.addEventListener('visibilitychange', () => document.hidden || tick());

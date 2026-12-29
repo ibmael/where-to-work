@@ -1,11 +1,11 @@
 /* What the dashboard looks like. Nothing here changes the record. */
-import { deadline, left } from '../badge.js';
+import { left, meets } from '../badge.js';
 import { esc, i } from '../dom.js';
 import { LANG, T } from '../lang.js';
 import * as mine from '../mine.js';
 import { OWNER } from '../owner.js';
 import { num } from '../panel/shared.js';
-import { STATE, ago, answered, byChannel, channelOf, isMail, live, twoWeeks, waits } from './record.js';
+import { STATE, ago, answered, byChannel, channelOf, isMail, live, riyadh, twoWeeks, waits } from './record.js';
 
 const link = t => (t ?? '').match(/https?:\/\/[^\s,)]+/)?.[0];
 /** Which account this is: the address the visitor's CV goes out from. */
@@ -21,12 +21,17 @@ export const erase = () =>
   `<div class="safe">
     <button class="erase" data-me="pass">${T('غيّر كلمة السر')}</button>
     <button class="erase" data-me="erase">${T('امسح حسابي')}</button></div>`;
+const talk = a =>
+  OWNER || a.status !== 'Interview'
+    ? ''
+    : `<div class="when"><label>${T('ميعاد المقابلة بتوقيت الرياض')}<input type="datetime-local" data-meets value="${a.meetsAt ? riyadh.field(meets(a)) : ''}"></label>
+      <button data-set="meets">${T('احفظ الميعاد')}</button>${a.meetsAt ? `<button data-set="unmeet">${T('شيل الميعاد')}</button>` : ''}</div>`;
 const chip = a => `<u class="st ${a.status}">${STATE[a.status] ?? esc(a.status)}</u>`;
 const extra = (
   a,
   note,
 ) => `<div class="more">${[a.reply && `<p><b>${T('الرد')}</b> ${esc(a.reply)}</p>`, a.nextStep && `<p><b>${T('الخطوة الجاية')}</b> ${esc(a.nextStep)}</p>`, a.notes && `<p class="n">${esc(a.notes)}</p>`, a.email && `<p><bdi dir="ltr">${esc(a.email)}</bdi></p>`].filter(Boolean).join('')}
-    <div class="acts">${[
+    ${talk(a)}<div class="acts">${[
       ['Replied', T('ردّوا')],
       ['Interview', T('مقابلة')],
       ['Offer', T('عرض')],
@@ -116,7 +121,7 @@ export const page = ({ data, due: later, tab, tabs, cvNote }) => {
             '',
           )}</div>${tab === 'dash' ? summary(a, data.today) + (OWNER ? '' : erase()) : '<ul class="tls"></ul>'}</div>
       <div class="paper today"><h2>${T('محتاجك دلوقتي')}</h2>
-        ${talks.map(x => `<button class="need urgent" data-go="reply" data-id="${x.id}"><b class="n">${esc(x.company)}</b>${deadline(x.nextStep) ? `<strong data-left="${deadline(x.nextStep)}">${left(deadline(x.nextStep)) ?? T('الميعاد فات')}</strong>` : ''}<span class="n">${esc(x.nextStep || x.reply || (x.status === 'Offer' ? T('جالك عرض، ردّ عليهم') : T('جهّز للمقابلة')))}</span></button>`).join('')}
+        ${talks.map(x => `<button class="need urgent" data-go="reply" data-id="${x.id}"><b class="n">${esc(x.company)}</b>${meets(x) ? `<strong data-left="${meets(x)}">${left(meets(x)) ?? T('الميعاد فات')}</strong>` : ''}<span class="n">${esc((x.meetsAt && riyadh.words(meets(x), LANG)) || x.nextStep || x.reply || (x.status === 'Offer' ? T('جالك عرض، ردّ عليهم') : T('جهّز للمقابلة')))}</span></button>`).join('')}
         ${ready.length ? `<button class="need" data-go="jobs"><b>${T('{0} وظيفة مستنياك تقدّم', ready.length)}</b><span>${T('الإيجنت اختارها، وناقصها خطوة منك زي تسجيل دخول')}</span></button>` : ''}
         ${later.length ? `<button class="need" data-go="due"><b>${later.length === 1 ? T('متابعة واحدة ميعادها جه') : T('{0} متابعة ميعادها جه', later.length)}</b><span>${OWNER ? T('قول لإيجنت الشغل: Follow-ups، وهيجهّز الردود') : T('عدّى أسبوع. كلّمهم تاني وسجّل إنك تابعت')}</span></button>` : ''}
         ${drafts.map(x => `<div class="need"><b class="n">${esc(x.company)}</b><span class="n">${esc(x.nextStep || x.notes)}</span></div>`).join('')}

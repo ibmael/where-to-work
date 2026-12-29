@@ -1,5 +1,7 @@
 /* A visitor's own applications, kept in their account. The email of the account is the one they apply with. */
+import { flip, news, together, told } from './saved.js';
 import { forget } from './send.js';
+import { store } from './store.js';
 const OLD = 'wtw-mine';
 const send = (path, options, time = 12000) =>
   fetch(`/api/${path}`, { ...options, signal: AbortSignal.timeout(time) }).catch(() => null);
@@ -14,6 +16,29 @@ const done = async sent => {
 /** `email` is null when nobody is signed in, and undefined while the accounts do not answer. `cv` is the name of the visitor's file. */
 export const account = { email: undefined, cv: null };
 
+/** The companies that were marked. They are kept here too, for someone without an account and for when the network is away. */
+const SAVED = 'wtw-pro-saved',
+  WAITS = 'wtw-saved-waits';
+const before = store(SAVED) ?? [];
+let marks = { saved: before, waits: store(WAITS) ?? Object.fromEntries(before.map(s => [s, true])) };
+export const saved = new Set(before);
+const setMarks = next => {
+  marks = next;
+  saved.clear();
+  for (const s of marks.saved) saved.add(s);
+  store(SAVED, marks.saved);
+  store(WAITS, marks.waits);
+};
+const tellMarks = async () => {
+  const sent = marks.waits,
+    body = account.email && news(sent);
+  if (body && (await done(ask('saved', 'PATCH', body)))) setMarks({ ...marks, waits: told(marks.waits, sent) });
+};
+export const mark = slug => {
+  setMarks(flip(marks, slug));
+  tellMarks();
+};
+
 /** The same shape as the owner's record from the API, so that one dashboard shows both. */
 export const read = async () => {
   const r = await ask('applications'),
@@ -21,6 +46,8 @@ export const read = async () => {
   account.email = got ? got.email : undefined;
   account.cv = got?.cv ?? null;
   if (!got?.email) return null;
+  setMarks({ ...marks, saved: together(got.saved ?? [], marks.waits) });
+  tellMarks();
   return {
     today: got.today,
     applications: got.applications.map(a => ({
@@ -44,8 +71,8 @@ export const mailbox = async slug => {
   return r?.ok ? (await r.json()).to : undefined;
 };
 export const drop = slug => done(ask('applications', 'DELETE', { slug }));
-export const change = (slug, { status, followedUp }) =>
-  done(ask('applications', 'PATCH', { slug, status, followedUp }));
+export const change = (slug, { status, followedUp, meetsAt }) =>
+  done(ask('applications', 'PATCH', { slug, status, followedUp, meetsAt }));
 
 /** Before there were accounts the list was kept in the browser. It moves into the first account that is opened here. */
 const bringOld = async () => {
@@ -108,13 +135,16 @@ export const cvFile = async () => {
   const r = await send('cv', {}, 30000);
   return r?.ok ? (file = new File([await r.blob()], account.cv ?? 'CV.pdf', { type: 'application/pdf' })) : null;
 };
-export const leave = () => {
+/** What the account keeps does not stay in the browser for the next person. */
+const out = async path => {
   file = null;
   forget();
-  return done(ask('session', 'DELETE'));
+  const gone = await done(ask(path, 'DELETE'));
+  if (gone) setMarks({ saved: [], waits: {} });
+  return gone;
 };
-export const erase = () => {
-  file = null;
-  forget();
-  return done(ask('account', 'DELETE'));
+export const leave = async () => {
+  await tellMarks();
+  return out('session');
 };
+export const erase = () => out('account');

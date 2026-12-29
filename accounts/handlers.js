@@ -4,6 +4,7 @@ import { checkPassword, digest, hashPassword, newToken } from './passwords.js';
 const COOKIE = '__Host-wtw',
   DAYS = 30,
   MAX_APPLICATIONS = 2000,
+  MAX_SAVED = 1000,
   MAX_BODY = 400_000,
   MAX_CV = 3 * 1024 * 1024;
 const SOURCES = ['Company site', 'Email', 'LinkedIn jobs'];
@@ -36,6 +37,18 @@ const tokenOf = request =>
     .find(part => part.startsWith(`${COOKIE}=`))
     ?.slice(COOKIE.length + 1);
 const text = (value, max) => (typeof value === 'string' && value.trim() && value.length <= max ? value.trim() : null);
+/** A moment with its zone, within a few years. */
+const moment = value => {
+  const at =
+    typeof value === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+(Z|[+-]\d\d:\d\d)$/.test(value) ? Date.parse(value) : NaN;
+  return Math.abs(at - Date.now()) < 3 * 366 * 864e5 ? new Date(at).toISOString() : null;
+};
+const slugs = list => {
+  if (list === undefined) return [];
+  if (!Array.isArray(list) || list.length > MAX_SAVED || !list.every(s => text(s, 200)))
+    throw new Refused(400, 'bad-request');
+  return [...new Set(list)];
+};
 const day = value => (/^\d{4}-\d{2}-\d{2}$/.test(value ?? '') && !Number.isNaN(Date.parse(value)) ? value : null);
 
 async function bodyOf(request) {
@@ -256,6 +269,22 @@ export function handlers(query, mailboxes = {}, prove = async () => null) {
         return reply(200, { to: Object.hasOwn(mailboxes, slug) ? mailboxes[slug] : null });
       },
     },
+    saved: {
+      /** Tells the account what was marked and unmarked since the last time, so that two devices never write over each other. */
+      async PATCH(request) {
+        const user = await need(request),
+          body = await bodyOf(request),
+          add = slugs(body.add),
+          remove = slugs(body.remove);
+        await query('delete from saved where user_id = $1 and slug = any($2::text[])', [user.id, remove]);
+        await query(
+          `insert into saved (user_id, slug) select $1::bigint, s from unnest($2::text[]) as s
+          where (select count(*) from saved where user_id = $1::bigint) + cardinality($2::text[]) <= ${MAX_SAVED} on conflict do nothing`,
+          [user.id, add],
+        );
+        return reply(204);
+      },
+    },
     applications: {
       /** Being signed out is a normal answer here: the map asks once for every visitor. */
       async GET(request) {
@@ -263,7 +292,8 @@ export function handlers(query, mailboxes = {}, prove = async () => null) {
         if (!user) return reply(200, { email: null });
         const applications = await query(
           `select slug as id, coalesce(nullif(place, ''), case when slug not like '~%' then slug end) as slug, company, source, status, email, subject, reply, next_step as "nextStep", to_char(sent_on, 'YYYY-MM-DD') as "sentOn",
-          coalesce(to_char(replied_on, 'YYYY-MM-DD'), '') as "repliedOn", coalesce(to_char(follow_up_on, 'YYYY-MM-DD'), '') as "followUpOn"
+          coalesce(to_char(replied_on, 'YYYY-MM-DD'), '') as "repliedOn", coalesce(to_char(follow_up_on, 'YYYY-MM-DD'), '') as "followUpOn",
+          coalesce(to_char(meets_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') as "meetsAt"
           from applications where user_id = $1 order by sent_on, slug`,
           [user.id],
         );
@@ -271,7 +301,8 @@ export function handlers(query, mailboxes = {}, prove = async () => null) {
           `select to_char(${TODAY}, 'YYYY-MM-DD') as today, (select name from cvs where user_id = $1) as cv`,
           [user.id],
         );
-        return reply(200, { email: user.email, cv: name, today, applications });
+        const saved = await query('select slug from saved where user_id = $1 order by saved_at desc, slug', [user.id]);
+        return reply(200, { email: user.email, cv: name, today, applications, saved: saved.map(s => s.slug) });
       },
       /** Records one application, or brings in a list that was kept in the browser. What the account already has stays as it is. */
       async POST(request) {
@@ -308,17 +339,30 @@ export function handlers(query, mailboxes = {}, prove = async () => null) {
       },
       async PATCH(request) {
         const user = await need(request),
-          { slug, status, followedUp } = await bodyOf(request);
-        if (!text(slug, 200) || (!followedUp && !STATUSES.includes(status))) throw new Refused(400, 'bad-request');
-        const rows = followedUp
+          { slug, status, followedUp, meetsAt } = await bodyOf(request),
+          meets = meetsAt !== undefined;
+        if (
+          !text(slug, 200) ||
+          (meets ? meetsAt !== '' && !moment(meetsAt) : !followedUp && !STATUSES.includes(status))
+        )
+          throw new Refused(400, 'bad-request');
+        // a time for the interview says that there is one
+        const rows = meets
           ? await query(
-              `update applications set follow_up_on = ${TODAY} + 7 where user_id = $1 and slug = $2 returning slug`,
-              [user.id, slug],
+              `update applications set meets_at = $3::timestamptz, status = case when $3::timestamptz is null or status = 'Offer' then status else 'Interview' end,
+              replied_on = case when $3::timestamptz is null then replied_on else coalesce(replied_on, ${TODAY}) end, follow_up_on = case when $3::timestamptz is null then follow_up_on end
+              where user_id = $1 and slug = $2 returning slug`,
+              [user.id, slug, moment(meetsAt)],
             )
-          : await query(
-              `update applications set status = $3::text, replied_on = case when $3::text <> 'Applied' then coalesce(replied_on, ${TODAY}) end, follow_up_on = case when $3::text = 'Applied' then ${TODAY} + 7 end where user_id = $1 and slug = $2 returning slug`,
-              [user.id, slug, status],
-            );
+          : followedUp
+            ? await query(
+                `update applications set follow_up_on = ${TODAY} + 7 where user_id = $1 and slug = $2 returning slug`,
+                [user.id, slug],
+              )
+            : await query(
+                `update applications set status = $3::text, replied_on = case when $3::text <> 'Applied' then coalesce(replied_on, ${TODAY}) end, follow_up_on = case when $3::text = 'Applied' then ${TODAY} + 7 end, meets_at = case when $3::text in ('Interview', 'Offer') then meets_at end where user_id = $1 and slug = $2 returning slug`,
+                [user.id, slug, status],
+              );
         if (!rows.length) throw new Refused(404, 'missing');
         return reply(204);
       },

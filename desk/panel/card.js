@@ -5,10 +5,10 @@ import { contacts, mails } from '../contacts.js';
 import { $, esc, i } from '../dom.js';
 import { fc } from '../geo.js';
 import { RTL, T } from '../lang.js';
+import { mark as markSaved } from '../mine.js';
 import { calm } from '../motion.js';
 import { OWNER } from '../owner.js';
 import { sound } from '../sound.js';
-import { store } from './shared.js';
 
 export function card(app) {
   const { drawList, land, mailNote, map, past, points, rowsEl, saved, state, ticket, track, wave } = app;
@@ -76,8 +76,7 @@ export function card(app) {
     if (b.dataset.cv) return void app.cvStep(c, b.dataset.cv);
     if (b.dataset.write) return void app.write(c, b);
     if (b.classList.contains('keep')) {
-      saved.has(c.slug) ? saved.delete(c.slug) : saved.add(c.slug);
-      store('wtw-pro-saved', [...saved]);
+      markSaved(c.slug);
       const s = saved.has(c.slug);
       sound.play(s ? 'tea' : 'unsave');
       b.setAttribute('aria-pressed', s);

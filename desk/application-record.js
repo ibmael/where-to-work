@@ -70,3 +70,21 @@ export const recordIn = T => ({
               : T('من {0} يوم', n);
   },
 });
+
+/** Interviews are in Riyadh, so their time is read and written there, wherever the visitor's clock is. */
+export const riyadh = {
+  day: at => new Date(at + 108e5).toISOString().slice(0, 10),
+  /** As a time field shows it: 2027-01-05T10:30 */
+  field: at => new Date(at + 108e5).toISOString().slice(0, 16),
+  from: field => new Date(`${field}:00+03:00`).toISOString(),
+  words: (at, lang) =>
+    new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+      timeZone: 'Asia/Riyadh',
+    }).format(at),
+};

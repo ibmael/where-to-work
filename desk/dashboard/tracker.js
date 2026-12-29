@@ -1,11 +1,11 @@
 /* What you applied to, who answered, and what waits for you today. The record is the job search folder; nothing is kept here. */
 import { T } from '../lang.js';
-import { deadline } from '../badge.js';
+import { meets } from '../badge.js';
 import { OWNER } from '../owner.js';
 import * as mine from '../mine.js';
 import { host, free, placer } from '../place.js';
 import { gate, WHY } from '../account.js';
-import { STATE, ago, answered, due as isDue, isMail, live, waits } from './record.js';
+import { STATE, ago, answered, due as isDue, isMail, live, riyadh, waits } from './record.js';
 import { erase, job, line, page, who } from './view.js';
 import { all, by, domain, hasSite } from '../companies.js';
 import { API, mails } from '../contacts.js';
@@ -208,10 +208,23 @@ export async function tracker() {
     if (b.dataset.set) {
       const a = data.applications.find(x => x.id === opened),
         at = data.applications.indexOf(a),
-        done = b.dataset.set === 'followed';
+        done = b.dataset.set === 'followed',
+        time = b.dataset.set === 'meets' ? $('[data-meets]', el).value : null;
+      if (time === '') return $('[data-meets]', el).focus();
       b.disabled = true;
       const r = !API
-        ? { status: (await mine.change(a.id, { status: b.dataset.set, followedUp: done })) ? 204 : 0 }
+        ? {
+            status: (await mine.change(
+              a.id,
+              time
+                ? { meetsAt: riyadh.from(time) }
+                : b.dataset.set === 'unmeet'
+                  ? { meetsAt: '' }
+                  : { status: b.dataset.set, followedUp: done },
+            ))
+              ? 204
+              : 0,
+          }
         : await fetch(`${url}/applications/${a.id}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
@@ -232,7 +245,8 @@ export async function tracker() {
           ? 'no'
           : done
             ? 'sent'
-            : ({ Rejected: 'reject', Replied: 'sent', Applied: 'unsave' }[b.dataset.set] ?? 'interview'),
+            : ({ Rejected: 'reject', Replied: 'sent', Applied: 'unsave', unmeet: 'unsave' }[b.dataset.set] ??
+              'interview'),
       );
       await refresh();
       if (r?.status === 204) {
@@ -278,7 +292,7 @@ export async function tracker() {
     next: () =>
       (data?.applications ?? [])
         .filter(a => a.status === 'Interview')
-        .map(a => ({ company: a.company.replace(/\s*\(.*?\)/g, ''), at: deadline(a.nextStep) }))
+        .map(a => ({ company: a.company.replace(/\s*\(.*?\)/g, ''), at: meets(a) }))
         .filter(x => x.at > Date.now())
         .sort((a, b) => a.at - b.at)[0],
     knows: email => sentTo.has(email.toLowerCase()) || hosts.has(host(email)),

@@ -1208,6 +1208,32 @@
 #m .acts > *:hover {
   border-color: var(--hot);
 }
+#m .when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem;
+  margin: 0.6rem 0.3rem;
+}
+#m .when label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.86rem;
+}
+#m .when input,
+#m .when button {
+  min-height: 2.6rem;
+  padding: 0 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  color-scheme: dark;
+}
+#m .when button:hover {
+  border-color: var(--hot);
+}
 #m .today {
   display: grid;
   gap: 0.6rem;
