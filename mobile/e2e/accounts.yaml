@@ -26,6 +26,7 @@ appId: com.ibmael.wheretowork
 - tapOn: { id: 'email' }
 - inputText: 'tester@example.com'
 - hideKeyboard
+- assertNotVisible: 'الإيميل ده مش مكتوب صح'
 - tapOn: { id: 'pick-cv' }
 - extendedWaitUntil:
     visible: '.*tester-cv.*'

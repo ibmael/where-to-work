@@ -75,6 +75,12 @@ const Tick = ({ on, onPress, children, testID }) => (
   </Pressable>
 );
 
+/** A field stops saying what was wrong as soon as it is being corrected. */
+const mending = (no, setNo) => (field, set) => text => {
+  set(text);
+  if (no[field]) setNo({});
+};
+
 export function Gate({ onForgot }) {
   const { T, all, lang } = useTrip(),
     WHY = reasonsIn(T),
@@ -83,6 +89,7 @@ export function Gate({ onForgot }) {
     [password, setPassword] = useState(''),
     [same, setSame] = useState(false),
     [no, setNo] = useState({}), // which field is wrong, and why
+    mend = mending(no, setNo),
     [busy, setBusy] = useState(''),
     [sure, setSure] = useState(''),
     cv = useCv(WHY),
@@ -155,7 +162,7 @@ export function Gate({ onForgot }) {
         note={T('نفس الإيميل المكتوب في الـCV، عشان الشركات هترد عليه.')}
         wrong={no.email}
         value={email}
-        onChangeText={setEmail}
+        onChangeText={mend('email', setEmail)}
         placeholder="name@example.com"
         keyboardType="email-address"
         autoComplete="email"
@@ -170,13 +177,13 @@ export function Gate({ onForgot }) {
         note={fresh ? T('أي 6 حروف أو أرقام تفتكرهم') : ''}
         wrong={no.password}
         value={password}
-        onChangeText={setPassword}
+        onChangeText={mend('password', setPassword)}
         autoComplete={fresh ? 'new-password' : 'current-password'}
         maxLength={200}
         returnKeyType="done"
       />
       {fresh && (
-        <Tick testID="same" on={same} onPress={() => setSame(!same)}>
+        <Tick testID="same" on={same} onPress={() => mend('same', setSame)(!same)}>
           {T('أيوه، ده الإيميل المكتوب في الـCV بتاعي')}
         </Tick>
       )}
@@ -247,6 +254,7 @@ export function NewPassword({ onDone, onForgot }) {
     [current, setCurrent] = useState(''),
     [next, setNext] = useState(''),
     [no, setNo] = useState({}),
+    mend = mending(no, setNo),
     [busy, setBusy] = useState(false),
     [changed, setChanged] = useState(false);
   const save = async () => {
@@ -281,7 +289,7 @@ export function NewPassword({ onDone, onForgot }) {
         label={T('كلمة السر الحالية')}
         wrong={no.current}
         value={current}
-        onChangeText={setCurrent}
+        onChangeText={mend('current', setCurrent)}
         autoComplete="current-password"
         maxLength={200}
       />
@@ -291,7 +299,7 @@ export function NewPassword({ onDone, onForgot }) {
         note={T('أي 6 حروف أو أرقام تفتكرهم')}
         wrong={no.next}
         value={next}
-        onChangeText={setNext}
+        onChangeText={mend('next', setNext)}
         autoComplete="new-password"
         maxLength={200}
       />

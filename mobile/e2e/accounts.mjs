@@ -21,7 +21,7 @@ const failed = [],
     if (!good) failed.push(name);
   };
 
-const words = `BT /F1 14 Tf 60 760 Td 20 TL ${['Tester One', 'Frontend Developer', 'tester@example.com', 'Skills', 'Angular, TypeScript, CSS'].map(l => `(${l}) Tj T*`).join(' ')} ET`,
+const words = `BT /F1 14 Tf 60 760 Td 20 TL ${['Sample Person', 'Frontend Developer', 'tester@example.com', 'Skills', 'Angular, TypeScript, CSS'].map(l => `(${l}) Tj T*`).join(' ')} ET`,
   parts = [
     '<</Type/Catalog/Pages 2 0 R>>',
     '<</Type/Pages/Kids[3 0 R]/Count 1>>',
