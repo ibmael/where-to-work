@@ -223,6 +223,13 @@ test('finds companies in both languages', () => {
   assert.ok(find(all, 'العليا').length > 50);
 });
 
+test('marks an Arabic sentence that starts with an English word, and no other', () => {
+  const { T } = inLanguage('ar');
+  assert.equal(T('PDF لحد 3 ميجا. ده اللي هتقدّم بيه.')[0], '\u200F');
+  assert.equal(T('الـCV وتقديماتك'), 'الـCV وتقديماتك');
+  assert.equal(inLanguage('en').T('PDF لحد 3 ميجا. ده اللي هتقدّم بيه.')[0], 'P');
+});
+
 test('every sentence of the app has English', async () => {
   const { T } = inLanguage('en'),
     src = new URL('../src/', import.meta.url),

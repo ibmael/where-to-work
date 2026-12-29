@@ -31,7 +31,7 @@ appId: com.ibmael.wheretowork
     visible: '.*tester-cv.*'
     timeout: 20000
 - takeScreenshot: 6-files
-- tapOn: '.*tester-cv.*'
+- tapOn: 'tester-cv.pdf'
 - extendedWaitUntil:
     visible: '.*tester-cv.*'
     timeout: 20000

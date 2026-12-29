@@ -94,8 +94,9 @@ const LINES = { ...EN, ...MORE };
 
 export const inLanguage = lang => {
   const T = (key, ...values) => {
-    const line = lang === 'ar' ? key : (LINES[key] ?? key);
-    return values.length ? line.replace(/\{(\d)\}/g, (_, n) => values[n]) : line;
+    const line = (lang === 'ar' ? key : (LINES[key] ?? key)).replace(/\{(\d)\}/g, (all, n) => values[n] ?? all);
+    // Android turns a whole sentence round by its first letter, so an Arabic one that starts in English is marked as Arabic
+    return lang === 'ar' && /^[^ء-ي]*[a-z].*[ء-ي]/is.test(line) ? `\u200F${line}` : line;
   };
   return { lang, rtl: lang === 'ar', T, words: guideIn(T, lang) };
 };
