@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { distanceBetween } from '../desk/trip-line.js';
 import { legAt, minutesOf, progress } from '../desk/trip-progress.js';
 import { ahead, readRoute, sideOf } from '../desk/trip-roads.js';
 import { network } from '../desk/trip-transit.js';
@@ -10,6 +11,12 @@ const FROM = [46.7107, 24.6474],
 const plan = network(JSON.parse(await readFile(new URL('../desk/transit.json', import.meta.url), 'utf8')), 'en');
 const metro = () => plan(FROM, DOOR).find(o => o.legs.length === 3 && o.legs[1].ride?.k === 'm').legs;
 const between = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+/** The place on a ride that is nearest to the door. */
+const besideDoor = path =>
+  path
+    .slice(1)
+    .flatMap((p, k) => Array.from({ length: 100 }, (_, n) => between(path[k], p, n / 100)))
+    .sort((a, b) => distanceBetween(a, DOOR) - distanceBetween(b, DOOR))[0];
 
 /** A street answer with one right turn: along the longitude first, then the latitude. */
 const street = (from, to) => {
@@ -102,7 +109,7 @@ test.describe('the way, step by step', () => {
     await expect(site.panel.locator('.legs summary').first()).toBeVisible();
   });
 
-  test('leads from the street to the metro, and from the metro to the door', async ({ site, context }) => {
+  test('leads from the street to the metro, and from the metro to the door', async ({ site, context, page }) => {
     const { panel } = site,
       legs = metro(),
       turn = panel.locator('.turn'),
@@ -120,6 +127,10 @@ test.describe('the way, step by step', () => {
     await stand(context, legs[1].stopsAt.at(-2));
     await expect(turn).toContainText('Get off at the next stop');
     // up from the station: the walk begins from where the visitor stands
+    // the metro passes this door before its station, and the trip must not end there
+    await stand(context, besideDoor(legs[1].path), 30);
+    await page.waitForTimeout(700);
+    await expect(turn).toContainText('Get off');
     await stand(context, off);
     await expect(turn).toContainText('Turn right onto Second Street');
     await expect(panel.locator('.legs [aria-current]')).toContainText('the company door');

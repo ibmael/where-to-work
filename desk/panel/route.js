@@ -5,9 +5,9 @@ import { fc, ft } from '../geo.js';
 import { T } from '../lang.js';
 import { calm, play } from '../motion.js';
 import { sound } from '../sound.js';
-import { circleAround, distanceBetween, locateOn } from '../trip-line.js';
-import { tiny } from '../trip-progress.js';
-import { roads } from '../trip-roads.js';
+import { circleAround, distanceBetween } from '../trip-line.js';
+import { leftOf } from '../trip-progress.js';
+import { pave, roads } from '../trip-roads.js';
 import { ACCENT, ms } from './shared.js';
 
 export function route(app) {
@@ -206,23 +206,6 @@ export function route(app) {
     }
   };
 
-  /** Puts a walk on real streets. Without an answer it stays a straight line, and the panel says where it leads. */
-  const pave = async (l, from) => {
-    if (l.ride || tiny(l)) return false;
-    const a = from ?? l.path[0],
-      b = l.path.at(-1),
-      r = await roads('foot', a, b).catch(() => null);
-    // paths that the map does not know make detours that nobody would walk
-    if (!r || (r.line.length > 1500 && r.line.length > distanceBetween(a, b) * 5)) return false;
-    Object.assign(l, {
-      path: r.line.points,
-      line: r.line,
-      road: { steps: r.steps },
-      walk: r.line.length,
-      minutes: r.seconds / 60,
-    });
-    return true;
-  };
   /** Draws the chosen metro or bus trip, then its walks street by street. */
   const layOut = async fresh => {
     const hop = state.hop,
@@ -254,14 +237,6 @@ export function route(app) {
     for (const id of ['way0', 'way']) map.setPaintProperty(id, 'line-gradient', undefined);
   };
 
-  const remaining = () => {
-    const on = locateOn(state.trip.line, state.me.at),
-      metresLeft = Math.max(0, state.trip.line.length - on.along);
-    return {
-      ...on,
-      metresLeft,
-      seconds: state.trip.line.length ? (state.trip.seconds * metresLeft) / state.trip.line.length : 0,
-    };
-  };
+  const remaining = () => leftOf(state.trip, state.me.at);
   return { leaveWay, setPlace, face, locate, stopTrip, colourOf, drawWay, planTrip, pave, layOut, remaining };
 }

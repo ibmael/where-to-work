@@ -4,20 +4,12 @@ import { fc } from '../geo.js';
 import { LANG, T } from '../lang.js';
 import { sound } from '../sound.js';
 import { describeStep, formatDuration, stepIcon } from '../trip-directions.js';
+import { ICON } from '../trip-guide.js';
 import { minutesOf, tiny } from '../trip-progress.js';
 import { ahead } from '../trip-roads.js';
 import { voice } from '../voice.js';
 import { ms, store } from './shared.js';
 import { called, clock, far, mins, stopsWord } from './trip-words.js';
-
-const ICON = {
-  left: 'CornerUpLeft',
-  right: 'CornerUpRight',
-  back: 'Undo2',
-  straight: 'ArrowUp',
-  round: 'RotateCw',
-  flag: 'Flag',
-};
 
 export function trip(app) {
   const {

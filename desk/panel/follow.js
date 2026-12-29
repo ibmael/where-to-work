@@ -1,23 +1,13 @@
 /* Going with the visitor until the door: which part of the trip they are on, the next turn, the voice and the camera. */
 import { esc } from '../dom.js';
-import { LANG, T } from '../lang.js';
+import { T } from '../lang.js';
 import { sound } from '../sound.js';
-import { describeStep, stepIcon } from '../trip-directions.js';
 import { distanceBetween } from '../trip-line.js';
-import { legAt, lineOf, progress, tiny } from '../trip-progress.js';
-import { ahead, sideOf, streetAt } from '../trip-roads.js';
+import { atDoor, legAt, progress, tiny } from '../trip-progress.js';
 import { voice } from '../voice.js';
 import { ACCENT, ms } from './shared.js';
-import { called, far, spoken, stopsWord } from './trip-words.js';
+import { words } from './trip-words.js';
 
-const ICON = {
-  left: 'CornerUpLeft',
-  right: 'CornerUpRight',
-  back: 'Undo2',
-  straight: 'ArrowUp',
-  round: 'RotateCw',
-  flag: 'Flag',
-};
 /** A ride with no news from the satellites for this long is under the ground. */
 const LOST = 20_000;
 
@@ -29,81 +19,20 @@ export function follow(app) {
     legs = () => state.hop.options[state.hop.on].legs,
     lost = () => !!state.signal && (state.signal.gone || Date.now() - state.signal.at > LOST);
 
-  const arriving = line => {
-    const side = sideOf(line);
-    return side === 'left' ? T('الشركة على شمالك') : side === 'right' ? T('الشركة على يمينك') : T('الوصول إلى الشركة');
-  };
-  /** The next turn on a street route, in the words the banner and the voice share. */
-  const turning = (line, steps, along, last = arriving(line)) => {
-    const [next, then] = ahead(steps, along),
-      words = s => (s.type === 'arrive' ? last : describeStep(s, LANG));
-    return (
-      next && {
-        icon: ICON[stepIcon(next)],
-        metres: next.metres,
-        big: far(next.metres),
-        words: words(next),
-        then: then && then.metres - next.metres < 60 ? words(then) : '',
-        street: streetAt(steps, along),
-        key: Math.round(next.at),
-      }
-    );
-  };
   /** What to do now, for the banner. */
-  const guide = () => {
-    if (state.rideBy === 'car') {
-      if (!state.trip?.line) return null;
-      const k = remaining();
-      return { ...turning(state.trip.line, state.trip.steps, k.along), left: k.metresLeft, minutes: k.seconds / 60 };
-    }
-    const p = progress(legs(), state.hop.leg, state.me.at),
-      l = p.leg;
-    if (l.ride) {
-      const icon = l.ride.k === 'm' ? 'TrainFront' : 'Bus',
-        base = { icon, minutes: p.minutes, stops: p.stops, ride: true };
-      if (!p.boarded)
-        return {
-          ...base,
-          key: 'board',
-          big: T('اركب {0}', called(l)),
-          words: `${T('اتجاه {0}', l.toward)}، ${T('{0}، وتنزل في {1}', stopsWord(l.count), l.to)}`,
-        };
-      return {
-        ...base,
-        key: p.stops > 1 ? `stops${p.stops}` : 'off',
-        big: p.stops > 1 ? T('فاضل {0}', stopsWord(p.stops)) : T('انزل المحطة الجاية'),
-        words: T('{0}، وتنزل في {1}', called(l), l.to),
-      };
-    }
-    const goal = l.end ? T('الشركة') : T('محطة ') + l.to,
-      base = { left: p.left, minutes: p.minutes },
-      step = l.road && turning(lineOf(l), l.road.steps, p.along, l.end ? undefined : T('وصلت {0}', goal));
-    return step
-      ? { ...step, ...base, goal }
-      : { ...base, icon: 'Footprints', big: far(p.left), words: T('امشي لحد {0}', goal), key: 'walk' };
-  };
+  const guide = () =>
+    state.rideBy === 'car'
+      ? state.trip?.line
+        ? words.byCar(state.trip, state.me.at)
+        : null
+      : words.byTransit(legs(), state.hop.leg, state.me.at);
 
-  /** Each direction is said once from afar and once at the turn. */
   let told = new Set();
-  const tell = (key, words, buzz) => {
-    if (told.has(key)) return;
-    told.add(key);
-    voice.say(words);
-    if (buzz) navigator.vibrate?.(200);
-  };
   const speak = g => {
-    if (!g) return;
-    const here = `${state.rideBy}${state.hop?.leg}`,
-      car = state.rideBy === 'car';
-    if (g.ride) {
-      if (g.key === 'board' || g.key === 'off' || g.stops === 2)
-        tell(`${here}${g.key}`, `${g.big}. ${g.words}`, g.key === 'off');
-      return;
-    }
-    if (g.metres === undefined) return tell(`${here}${g.key}`, g.words);
-    if (g.metres <= (car ? 90 : 22)) tell(`${here}${g.key}now`, g.words, true);
-    else if (!told.has(`${here}${g.key}now`) && (!car || g.metres < 700))
-      tell(`${here}${g.key}`, T('بعد {0}، {1}', spoken(g.metres), g.words));
+    const now = words.aloud(g, `${state.rideBy}${state.hop?.leg}`, state.rideBy === 'car', told);
+    if (!now) return;
+    voice.say(now.words);
+    if (now.buzz) navigator.vibrate?.(200);
   };
 
   const draw = () => app.goPane();
@@ -176,7 +105,7 @@ export function follow(app) {
     state.hop.memo = {};
     for (const k of [...told]) if (k.startsWith(`transit${state.hop.leg}`)) told.delete(k);
     const l = all[state.hop.leg];
-    if (!byHand && was.ride) voice.say(T('انزل في {0}', was.to));
+    if (!byHand && was.ride) voice.say(T('انزل في {0}', was.to), true);
     if (!l.ride && !lost() && distanceBetween(state.me.at, l.path[0]) > 30) repave(state.hop.leg);
   };
 
@@ -217,8 +146,9 @@ export function follow(app) {
       ])
         map.setPaintProperty(id, 'line-gradient', ['step', ['line-progress'], 'rgba(255,255,255,.35)', share, col]);
     } else {
-      if (close && sure) return arrive();
-      const next = legAt(legs(), state.hop.leg, at, accuracy, (state.hop.memo ??= {}));
+      const memo = (state.hop.memo ??= {});
+      if (atDoor(legs()[state.hop.leg], at, accuracy, state.company.at, memo, Date.now())) return arrive();
+      const next = legAt(legs(), state.hop.leg, at, accuracy, memo);
       if (next !== state.hop.leg) goLeg(next);
       const p = progress(legs(), state.hop.leg, at);
       if (sure && settled) {
@@ -280,22 +210,9 @@ export function follow(app) {
     state.beat = setInterval(() => moving() && draw(), 5000);
   };
 
-  /** What to say when the satellites are silent. */
-  const quiet = () => {
-    if (!lost()) return '';
-    const l = state.rideBy === 'transit' && legs()[state.hop.leg];
-    return l && l.ride
-      ? T('مفيش إشارة GPS دلوقتي. عدّ {0}، وانزل في {1}، ودوس «نزلت».', stopsWord(l.count), l.to)
-      : state.signal.gone
-        ? T('إشارة الـGPS ضعيفة. كمّل على نفس الطريق، وهنلحقك أول ما ترجع.')
-        : '';
-  };
-  /** The button that moves the trip on by hand, for under the ground. */
-  const onward = () => {
-    if (state.rideBy === 'car') return '';
-    const l = legs()[state.hop.leg];
-    return l.end ? '' : l.ride ? T('نزلت في {0}', esc(l.to)) : T('وصلت {0}', esc(T('محطة ') + l.to));
-  };
+  const quiet = () =>
+    lost() ? words.quiet(state.rideBy === 'transit' && legs()[state.hop.leg], state.signal.gone) : '';
+  const onward = () => (state.rideBy === 'car' ? '' : esc(words.onward(legs()[state.hop.leg])));
   const step = by => {
     goLeg(state.hop.leg + by, true);
     onStep();

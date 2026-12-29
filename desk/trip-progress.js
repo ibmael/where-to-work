@@ -40,6 +40,18 @@ export function legAt(legs, now, at, accuracy, memo = {}) {
   }
   return x;
 }
+const STOPPED = 90_000;
+/** Whether they are at the company. The metro passes some doors before its station, so on a ride only a long stay counts:
+    someone who got off early, or never got on. `memo` remembers since when. */
+export function atDoor(leg, at, accuracy, door, memo, time) {
+  if (accuracy > 100) return false;
+  if (distanceBetween(at, door) >= Math.max(25, Math.min(45, accuracy))) {
+    delete memo.door;
+    return false;
+  }
+  memo.door ??= time;
+  return !leg.ride || time - memo.door > STOPPED;
+}
 /** What is left of the leg and of the whole trip. */
 export function progress(legs, x, at) {
   const leg = legs[x],
@@ -55,4 +67,10 @@ export function progress(legs, x, at) {
     stops: leg.ride ? leg.stopsAt.filter(p => locateOn(line, p).along > on.along + 60).length : 0,
     boarded: !!leg.ride && on.along > 150 && on.offset < 150,
   };
+}
+/** What is left of a way by car. */
+export function leftOf(trip, at) {
+  const on = locateOn(trip.line, at),
+    metresLeft = Math.max(0, trip.line.length - on.along);
+  return { ...on, metresLeft, seconds: trip.line.length ? (trip.seconds * metresLeft) / trip.line.length : 0 };
 }

@@ -12,6 +12,7 @@ careers page, and see how to get to its door by metro, bus or car. In Arabic (RT
 | Folder | What it is |
 |---|---|
 | `desk/` | The live site: plain JavaScript modules, MapLibre GL and Web Audio, with no build step |
+| `mobile/` | The Android app, in React Native with Expo. It shares the trip logic, the words and the companies with `desk/` |
 | `api/` | ASP.NET Core API over SQL Server: the companies, sending your CV, and reading your job search record |
 | `web/` | The first version of the site, in Angular 22 |
 | `tools/`, `scripts/` | Data import, publishing and local start-up |
@@ -122,6 +123,22 @@ each turn of the walk to the company, with the arrival time and a voice when the
 - Leaving the walking route brings a new one from where the visitor stands.
 - The page has to stay open with the screen on. Browsers stop giving the place to a page in the background.
 - A station is one point on the map, so the first steps after an exit may differ from what the visitor sees.
+
+## The Android app
+
+`mobile/` has the map, the search and the way there. Accounts and applying are still on the site only.
+
+- **With the screen off.** Android lets an app follow the phone only while it shows a notification, so the notification carries the
+  next direction and is readable on the lock screen. It leaves when the visitor arrives or stops.
+- **Permissions.** The precise place while the app is in use, and notifications. It never asks for the place "all the time".
+- **Built on GitHub.** `.github/workflows/android.yml` builds the app, then goes a whole trip on an emulator with the screen locked.
+  Every push to `main` that changes the app replaces the file in Releases.
+- **Trial signature.** The file is signed with React Native's public test key. A real key is needed before Google Play, and people who
+  have the trial version will have to install the app again then.
+
+```powershell
+cd mobile; npm ci; npm test
+```
 
 ## Limits of the public site
 

@@ -21,7 +21,7 @@ Plain JavaScript modules without a build step. `app.js` starts `panel/index.js`,
 | `panel/list.js`, `card.js`, `views.js` | The list, one company, and moving between views |
 | `panel/apply.js` | A visitor's letter: writing, sending, recording |
 | `panel/route.js`, `trip.js`, `follow.js` | The way there, its panel, and leading the visitor along it |
-| `trip-progress.js`, `trip-roads.js`, `trip-transit.js`, `voice.js` | Which leg the visitor is on, street routes, metro and bus plans, and the voice. The first three know nothing about the page |
+| `trip-guide.js`, `trip-progress.js`, `trip-roads.js`, `trip-transit.js`, `voice.js` | The words of each direction, which leg the visitor is on, street routes, metro and bus plans, and the voice. The first four know nothing about the page |
 | `panel/owner-mail.js`, `owner-mail-many.js` | Sending from the owner's computer |
 | `dashboard/` | `record.js` reads an application, `view.js` draws, `tracker.js` acts |
 | `companies.js`, `contacts.js`, `basemap.js`, `geo.js`, `motion.js`, `dom.js` | Data and helpers that know nothing about the panel |
@@ -35,6 +35,21 @@ later one it calls it through `app`, so that dependency is visible.
 
 **Slow work checks that it is still wanted.** `state.turn` changes with each company and `state.hand` each time the visitor moves
 the map. An animation or a request that finishes late compares them and stops.
+
+## The phone app: `mobile/`
+
+React Native with Expo. Files in `desk/` that know nothing about a page are used by both: `trip-*.js`, `company-list.js`, `english.js`
+and the data. They must stay free of `window`, `document` and `localStorage`.
+
+| File | Holds |
+|---|---|
+| `src/engine.js` | One trip from choosing the way to the door. It gets the voice, the clock and the plans from outside, so Node can test it |
+| `src/device.js` | The phone: its place, its voice, vibration, and the notification |
+| `src/trip.js` | Joins the two, and tells the screens when to draw |
+| `src/city-map.js`, `list.js`, `way.js` | The map, the companies, and the way there |
+
+**Positions move the trip, never a timer.** Android stops the timers of an app when the screen is off, but it keeps sending positions
+while the notification is shown.
 
 ## Accounts: `accounts/`
 

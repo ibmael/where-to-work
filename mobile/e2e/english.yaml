@@ -1,0 +1,11 @@
+appId: com.ibmael.wheretowork
+---
+- launchApp: { clearState: true }
+- extendedWaitUntil:
+    visible: { id: 'search' }
+    timeout: 60000
+- tapOn: 'English'
+- extendedWaitUntil:
+    visible: 'Search a company.*'
+    timeout: 20000
+- takeScreenshot: 9-english

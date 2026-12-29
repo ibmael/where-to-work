@@ -8,6 +8,10 @@
 - A dashboard: who was contacted, who answered, and who to follow up
 - Changing a password, and recovering one through Google
 
+## In trial
+
+- An Android app: the map, the search, and directions that go on with the screen off
+
 ## Known limits
 
 - Google shows an "unverified app" warning before the first letter, and allows 100 people until it reviews the app
@@ -17,7 +21,7 @@
 
 ## Next
 
-1. A phone app with React Native, which can keep leading the visitor while the screen is off
+1. The phone app: accounts and applying, a signing key of its own, and Google Play
 2. Google's review of the app
 3. A licensed source of aerial photos, and a routing server of our own
 4. A way for people to report a wrong company

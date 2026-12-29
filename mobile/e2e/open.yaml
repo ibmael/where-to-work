@@ -1,0 +1,37 @@
+# From the first opening to a trip that has started. The words are Arabic, because that is how the app opens.
+appId: com.ibmael.wheretowork
+---
+- launchApp:
+    clearState: true
+    permissions: { all: unset }
+- extendedWaitUntil:
+    visible: { id: 'search' }
+    timeout: 60000
+- takeScreenshot: 1-list
+- tapOn: { id: 'search' }
+- inputText: 'Emdha'
+- takeScreenshot: 2-search
+- tapOn: { id: 'company-emdha' }
+- extendedWaitUntil:
+    visible: { id: 'from-here' }
+    timeout: 20000
+- takeScreenshot: 3-company
+- tapOn: { id: 'from-here' }
+- tapOn: { text: '(?i)while using the app', optional: true }
+- extendedWaitUntil:
+    visible: { id: 'transit' }
+    timeout: 60000
+- scrollUntilVisible:
+    element: { id: 'start' }
+    timeout: 30000
+- waitForAnimationToEnd: { timeout: 8000 }
+- takeScreenshot: 4-ways
+- tapOn: { id: 'car' }
+- waitForAnimationToEnd: { timeout: 6000 }
+- takeScreenshot: 5-car
+- tapOn: { id: 'transit' }
+- tapOn: { id: 'start' }
+- tapOn: { text: 'Allow', optional: true }
+- extendedWaitUntil:
+    visible: { id: 'stop' }
+    timeout: 20000
