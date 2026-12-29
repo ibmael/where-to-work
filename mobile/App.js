@@ -158,6 +158,8 @@ function Screen() {
           </ScrollView>
         </Rise>
       )}
+      {/* a page that is scrolled goes under the clock of the phone, not through it */}
+      {over && <View pointerEvents="none" style={[styles.clock, { height: room.top }]} />}
       <Tabs bottom={room.bottom} hidden={!over && kind !== 'list'} />
       <Reader />
       {opening && <Opening size={{ width, height }} ready={mapReady} full={first} onDrawn={drawn} onDone={ended} />}
@@ -181,6 +183,7 @@ export default function App() {
 const styles = StyleSheet.create({
   all: { flex: 1, backgroundColor: C.bg },
   locate: { position: 'absolute', bottom: 14, end: 14 },
+  clock: { position: 'absolute', top: 0, start: 0, end: 0, backgroundColor: C.bg },
   float: { backgroundColor: C.bg, elevation: 8 },
   page: { flexGrow: 1, paddingHorizontal: 18 },
   pick: { flex: 1, gap: 12, paddingHorizontal: 18 },

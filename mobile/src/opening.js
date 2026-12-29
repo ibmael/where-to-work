@@ -48,6 +48,12 @@ const draw = (all, w, h) => {
   };
 };
 
+const later = () => {
+  let resolve;
+  const promise = new Promise(ok => (resolve = ok));
+  return { promise, resolve };
+};
+
 export function Opening({ size: { width: w, height: h }, ready, full, onDrawn, onDone }) {
   const { T, all } = useTrip(),
     city = useMemo(() => draw(all, w, h), []),
@@ -68,7 +74,9 @@ export function Opening({ size: { width: w, height: h }, ready, full, onDrawn, o
     gone: new Animated.Value(1),
   };
   const { rings, line, x, y, light, name, beat, dive, gone } = v.current,
-    middle = [w / 2, h * 0.32];
+    middle = [w / 2, h * 0.32],
+    seen = useRef(null);
+  seen.current ??= later();
 
   useEffect(() => {
     let left = false;
@@ -77,6 +85,10 @@ export function Opening({ size: { width: w, height: h }, ready, full, onDrawn, o
       pace = full ? 1 : 0.6;
     const go = async () => {
       if (!still.on) {
+        // the picture that Android shows first fades away; before that nobody sees the city being drawn
+        await seen.current.promise;
+        await wait(200);
+        if (left) return;
         await run(
           Animated.parallel([
             Animated.stagger(
@@ -139,7 +151,10 @@ export function Opening({ size: { width: w, height: h }, ready, full, onDrawn, o
           setOpened();
           onDone();
         }}
-        onLayout={onDrawn}
+        onLayout={() => {
+          onDrawn();
+          requestAnimationFrame(() => requestAnimationFrame(seen.current.resolve));
+        }}
         style={StyleSheet.absoluteFill}
       >
         <Animated.View style={[StyleSheet.absoluteFill, down]} pointerEvents="none">
