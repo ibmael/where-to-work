@@ -49,7 +49,7 @@ export function Company({ onPick, onPane }) {
         <View style={styles.line}>
           <Square testID="back" icon={rtl ? 'ArrowRight' : 'ArrowLeft'} name={T('رجوع')} onPress={back} />
           <View style={styles.fill}>
-            <Say face="title" size={18} accessibilityRole="header" numberOfLines={2} style={styles.name}>
+            <Say face="title" size={18} accessibilityRole="header" numberOfLines={2}>
               {c.name}
             </Say>
             <Say size={13} color={C.soft} numberOfLines={1}>
@@ -115,7 +115,6 @@ const styles = StyleSheet.create({
   top: { gap: 10, paddingHorizontal: 16, paddingBottom: 14 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   fill: { flex: 1 },
-  name: { lineHeight: 27 },
   doors: { alignItems: 'center', gap: 8, paddingEnd: 8 },
   fact: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingEnd: 4 },
 });
