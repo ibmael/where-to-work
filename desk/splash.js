@@ -15,8 +15,8 @@ const COLOURS = {
   industry: '#c9a93a',
   consumer: '#ef6a9a',
 };
-/** After a change of language the page returns to where it was, without the opening. */
-const skip = !!sessionStorage.getItem('wtw-back'),
+/** After a change of language the page returns to where it was, without the opening. Someone who forgot a password comes straight to it. */
+const skip = !!sessionStorage.getItem('wtw-back') || new URLSearchParams(location.search).has('forgot'),
   el = document.createElement('div');
 let open = () => {};
 export const started = new Promise(done => (open = done));

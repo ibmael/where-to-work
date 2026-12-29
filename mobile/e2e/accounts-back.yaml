@@ -1,0 +1,49 @@
+# Back from the mail app: the visitor says that the letter left, and follows it.
+appId: com.ibmael.wheretowork
+---
+- extendedWaitUntil:
+    visible: { id: 'was-sent' }
+    timeout: 20000
+- takeScreenshot: 11-asked
+- tapOn: { id: 'was-sent' }
+- extendedWaitUntil:
+    visible: '.*Emdha.*|.*إمضاء.*'
+    timeout: 20000
+- waitForAnimationToEnd: { timeout: 5000 }
+- takeScreenshot: 12-recorded
+- tapOn: { id: 'back' }
+- tapOn: { id: 'tab-work' }
+- extendedWaitUntil:
+    visible: { id: 'only-all' }
+    timeout: 20000
+- waitForAnimationToEnd: { timeout: 4000 }
+- takeScreenshot: 13-board
+- scrollUntilVisible: { element: { id: 'row-emdha' }, centerElement: true }
+- tapOn: { id: 'row-emdha' }
+- scrollUntilVisible: { element: { id: 'set-Interview' }, centerElement: true }
+- tapOn: { id: 'set-Interview' }
+- waitForAnimationToEnd: { timeout: 6000 }
+- takeScreenshot: 14-interview
+# the phone still knows the visitor after the app was closed
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: { id: 'tab-me' }
+    timeout: 60000
+- tapOn: { id: 'only-saved' }
+- waitForAnimationToEnd: { timeout: 4000 }
+- takeScreenshot: 15-saved
+- assertVisible: { id: 'company-emdha' }
+- tapOn: { id: 'tab-me' }
+- extendedWaitUntil:
+    visible: 'tester@example.com'
+    timeout: 20000
+- takeScreenshot: 16-me
+- tapOn: { id: 'lang-en' }
+- waitForAnimationToEnd: { timeout: 4000 }
+- takeScreenshot: 17-english
+- scrollUntilVisible: { element: { id: 'leave' } }
+- tapOn: { id: 'leave' }
+- extendedWaitUntil:
+    visible: { id: 'gate-new' }
+    timeout: 20000

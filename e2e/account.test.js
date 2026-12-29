@@ -29,6 +29,12 @@ test('signs up, changes the password, and signs in with the new one', async ({ s
   await expect(site.panel.locator('.who')).toContainText(site.email);
 });
 
+test('takes someone who forgot the password in the phone app straight to that step', async ({ site, page }) => {
+  await site.open();
+  await page.goto('/?visitor&forgot');
+  await expect(site.panel.locator('form.gate h1')).toHaveText('Forgot your password?');
+});
+
 test('says honestly that a password can only be recovered with Google', async ({ site }) => {
   await site.open();
   await site.panel.locator('.follow').click();

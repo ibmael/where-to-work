@@ -1,0 +1,56 @@
+# From an empty phone to an application that was recorded. The accounts are on a server of the test's own.
+appId: com.ibmael.wheretowork
+---
+- launchApp: { clearState: true }
+- extendedWaitUntil:
+    visible: { id: 'search' }
+    timeout: 60000
+- takeScreenshot: 1-map
+- tapOn: { id: 'field-technology' }
+- waitForAnimationToEnd: { timeout: 4000 }
+- takeScreenshot: 2-field
+- tapOn: { id: 'search' }
+- inputText: 'Emdha'
+- tapOn: { id: 'field-technology' }
+- tapOn: { id: 'company-emdha' }
+- tapOn: { id: 'save' }
+- waitForAnimationToEnd: { timeout: 5000 }
+- takeScreenshot: 3-company
+- tapOn: { id: 'pane-cv' }
+- waitForAnimationToEnd: { timeout: 4000 }
+- takeScreenshot: 4-needs-account
+- tapOn: { id: 'need-account' }
+- tapOn: { id: 'enter' }
+- assertVisible: 'الإيميل ده مش مكتوب صح'
+- takeScreenshot: 5-gate
+- tapOn: { id: 'email' }
+- inputText: 'tester@example.com'
+- hideKeyboard
+- tapOn: { id: 'pick-cv' }
+- extendedWaitUntil:
+    visible: '.*tester-cv.*'
+    timeout: 20000
+- takeScreenshot: 6-files
+- tapOn: '.*tester-cv.*'
+- extendedWaitUntil:
+    visible: '.*tester-cv.*'
+    timeout: 20000
+- tapOn: { id: 'password' }
+- inputText: 'secret1'
+- hideKeyboard
+- scrollUntilVisible: { element: { id: 'enter' } }
+- tapOn: { id: 'same' }
+- takeScreenshot: 7-filled
+- tapOn: { id: 'enter' }
+# signing up goes back to the company, and the letter is made from the words of the CV
+- extendedWaitUntil:
+    visible: { id: 'subject' }
+    timeout: 60000
+- waitForAnimationToEnd: { timeout: 5000 }
+- takeScreenshot: 8-letter
+- assertVisible: '(?s).*Frontend Developer.*'
+- tapOn: { id: 'letter-ar' }
+- tapOn: { id: 'letter-en' }
+- scrollUntilVisible: { element: { id: 'send' } }
+- takeScreenshot: 9-send
+- tapOn: { id: 'send' }

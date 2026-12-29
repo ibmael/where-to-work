@@ -5,7 +5,7 @@ import { OWNER } from '../owner.js';
 import * as mine from '../mine.js';
 import { host, free, placer } from '../place.js';
 import { gate, WHY } from '../account.js';
-import { STATE, ago, answered, isMail, live, waits } from './record.js';
+import { STATE, ago, answered, due as isDue, isMail, live, waits } from './record.js';
 import { erase, job, line, page, who } from './view.js';
 import { all, by, domain, hasSite } from '../companies.js';
 import { API, mails } from '../contacts.js';
@@ -54,14 +54,14 @@ export async function tracker() {
   };
   await refresh();
 
-  const due = () => data.applications.filter(a => waits(a) && a.followUpOn && a.followUpOn <= data.today);
+  const due = () => data.applications.filter(a => isDue(a, data.today));
   const TABS = {
     dash: [T('الملخص')],
     all: [T('الكل'), live],
     wait: [T('مستني رد'), waits],
     reply: [T('ردّوا'), answered],
     mail: [T('إيميلات'), a => live(a) && isMail(a)],
-    due: [T('متابعة'), a => waits(a) && a.followUpOn && a.followUpOn <= data.today],
+    due: [T('متابعة'), a => isDue(a, data.today)],
     bounce: [T('ما وصلتش'), a => a.status === 'Bounced'],
     jobs: [T('وظايف مفتوحة')],
   };

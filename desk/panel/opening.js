@@ -1,4 +1,5 @@
 /* The first moments: the splash lifts, the numbers count up, and the visitor goes back to where they were. */
+import { forgotten } from '../account.js';
 import { all, by } from '../companies.js';
 import { T } from '../lang.js';
 import { calm, play } from '../motion.js';
@@ -52,5 +53,5 @@ export async function opening(app) {
     }
     if (by.has(was.slug)) pick(by.get(was.slug), was.tab);
     else if (was.view !== 'list') showView(was.view);
-  }
+  } else if (forgotten && !OWNER) showView('track');
 }

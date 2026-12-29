@@ -5,7 +5,7 @@ import { LANG, T } from '../lang.js';
 import * as mine from '../mine.js';
 import { OWNER } from '../owner.js';
 import { num } from '../panel/shared.js';
-import { STATE, ago, answered, channelOf, isMail, live, waits } from './record.js';
+import { STATE, ago, answered, byChannel, channelOf, isMail, live, twoWeeks, waits } from './record.js';
 
 const link = t => (t ?? '').match(/https?:\/\/[^\s,)]+/)?.[0];
 /** Which account this is: the address the visitor's CV goes out from. */
@@ -50,13 +50,7 @@ export const job = (p, today) =>
     }</li>`;
 /** Two weeks of sending, a column for each day. */
 const chart = (a, today) => {
-  const list = Array.from({ length: 14 }, (_, x) =>
-      new Date(new Date(today).getTime() - (13 - x) * 864e5).toISOString().slice(0, 10),
-    ).map(d => {
-      const of = a.filter(x => x.sentOn === d),
-        mail = of.filter(isMail).length;
-      return { d, mail, other: of.length - mail };
-    }),
+  const list = twoWeeks(a, today),
     top = Math.max(1, ...list.map(x => x.mail + x.other)),
     h = v => (v ? `max(3px, ${(v / top) * 100}%)` : '0'),
     day = d =>
@@ -103,14 +97,6 @@ export const page = ({ data, due: later, tab, tabs, cvNote }) => {
     talks = data.applications.filter(x => ['Interview', 'Offer'].includes(x.status)),
     drafts = data.applications.filter(x => x.status === 'Drafted'),
     ready = data.positions.filter(p => p.decision === 'apply');
-  const by = new Map();
-  for (const x of a) {
-    const k = by.get(channelOf(x)) ?? { sent: 0, back: 0, talk: 0 };
-    k.sent++;
-    if (answered(x)) k.back++;
-    if (['Interview', 'Offer'].includes(x.status)) k.talk++;
-    by.set(channelOf(x), k);
-  }
   return `${who(cvNote)}<div class="sheet">
     <div class="sum">
     <div><b>${num(n(isMail))}</b><span>${T('إيميل اتبعت')}</span></div>
@@ -136,8 +122,10 @@ export const page = ({ data, due: later, tab, tabs, cvNote }) => {
         ${drafts.map(x => `<div class="need"><b class="n">${esc(x.company)}</b><span class="n">${esc(x.nextStep || x.notes)}</span></div>`).join('')}
         <h2>${T('الرد بييجي منين')}</h2>
           <table>
-          <tr><th>${T('القناة')}</th><th>${T('بعتّ')}</th><th>${T('ردّوا')}</th><th>${T('مقابلات')}</th></tr>${[...by]
-            .sort((x, y) => y[1].sent - x[1].sent)
+          <tr><th>${T('القناة')}</th><th>${T('بعتّ')}</th><th>${T('ردّوا')}</th><th>${T('مقابلات')}</th></tr>${byChannel(
+            a,
+            channelOf,
+          )
             .map(([k, v]) => `<tr><td>${k}</td><td>${v.sent}</td><td>${v.back}</td><td>${v.talk}</td></tr>`)
             .join('')}</table>
         <p class="fine">${OWNER ? T('الأرقام من ملف التراكر بتاع إيجنت الشغل. الردود الجديدة بتظهر لما الإيجنت يراجع Gmail، أو لما تسجّلها بنفسك من هنا.') : T('الأرقام دي بتاعتك إنت ومحفوظة في حسابك.')}</p></div>`;

@@ -1,0 +1,216 @@
+/* The account of the app against the real server code, on a database that lives in memory. Nothing here leaves this computer. */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { registerHooks } from 'node:module';
+import { before, beforeEach, test } from 'node:test';
+import { PGlite } from '../../accounts/node_modules/@electric-sql/pglite/dist/index.js';
+import { handlers } from '../../accounts/handlers.js';
+
+const p = (globalThis.phone = {
+  secret: new Map(),
+  kept: new Map(),
+  files: new Map(),
+  mails: [],
+  clients: 1,
+  online: true,
+});
+const NOTHING = 'export const Location = {}, LocationProfile = {}, LocationProvider = {};';
+const FAKES = {
+  'expo/fetch': 'export const fetch = (...a) => globalThis.phone.fetch(...a);',
+  'expo-secure-store': `const { secret } = globalThis.phone;
+    export const getItemAsync = async k => secret.get(k) ?? null, setItemAsync = async (k, v) => void secret.set(k, v), deleteItemAsync = async k => void secret.delete(k);`,
+  '@react-native-async-storage/async-storage': `const { kept } = globalThis.phone;
+    export default { getItem: async k => kept.get(k) ?? null, setItem: async (k, v) => void kept.set(k, v) };`,
+  'expo-document-picker': 'export const getDocumentAsync = async () => globalThis.phone.choice;',
+  'expo-file-system': `const { files } = globalThis.phone;
+    export const Paths = { cache: 'cache' };
+    export class Directory { constructor(...a) { this.uri = a.map(x => x.uri ?? x).join('/'); }
+      get exists() { return [...files.keys()].some(k => k.startsWith(this.uri)); }
+      create() {} delete() { for (const k of [...files.keys()]) if (k.startsWith(this.uri)) files.delete(k); } }
+    export class File extends Directory { get size() { return files.get(this.uri)?.length ?? 0; }
+      async bytes() { return files.get(this.uri); } async write(b) { files.set(this.uri, b); } }`,
+  'expo-mail-composer': `const p = globalThis.phone;
+    export const getClients = () => Array(p.clients).fill({}), composeAsync = async m => void p.mails.push(m);`,
+  './reader.js': 'export const factsOfPdf = async () => ({}), forgetLines = () => {};',
+  'expo-location/next': NOTHING,
+  'expo-speech': 'export const speak = 0, stop = 0, getAvailableVoicesAsync = 0;',
+  'react-native': 'export const Vibration = {}, Platform = {}, PermissionsAndroid = { PERMISSIONS: {} };',
+};
+registerHooks({
+  resolve: (name, context, next) =>
+    FAKES[name]
+      ? { url: `fake:${name}`, shortCircuit: true }
+      : next(/^\.\/[\w-]+$/.test(name) ? `${name}.js` : name, context),
+  load: (url, context, next) =>
+    url.startsWith('fake:')
+      ? { format: 'module', source: FAKES[url.slice(5)], shortCircuit: true }
+      : url.endsWith('.json') && !url.includes('node_modules')
+        ? { format: 'module', source: `export default ${readFileSync(new URL(url), 'utf8')}`, shortCircuit: true }
+        : next(url, context),
+});
+
+const PDF = new TextEncoder().encode('%PDF-1.7 a small test file'),
+  NAME = 'السيرة الذاتية.pdf',
+  CV = { name: NAME, bytes: PDF },
+  EMDHA = { slug: 'emdha', name: 'Emdha' };
+let app, letters, screen, files, settings, SITE, db;
+before(async () => {
+  db = new PGlite();
+  await db.exec(await readFile(new URL('../../accounts/schema.sql', import.meta.url), 'utf8'));
+  const api = handlers(async (text, values) => (await db.query(text, values)).rows, { emdha: 'jobs@emdha.test' });
+  p.fetch = async (url, { credentials, ...o }) => {
+    if (!p.online) throw new Error('offline');
+    assert.equal(credentials, 'omit');
+    const { host, pathname } = new URL(url),
+      run = api[pathname.replace('/api/', '')][o.method];
+    return run(new Request(url, { method: o.method, body: o.body, headers: { ...o.headers, host } }));
+  };
+  app = await import('../src/account.js');
+  letters = await import('../src/letters.js');
+  screen = await import('../src/screen.js');
+  files = await import('../src/files.js');
+  ({ settings } = await import('../src/settings.js'));
+  ({ SITE } = await import('../src/site.js'));
+});
+let people = 0;
+const join = async () => {
+  const email = `person${++people}@example.com`;
+  assert.equal(await app.enter(true, email, 'secret1', CV), '');
+  return email;
+};
+beforeEach(async () => {
+  p.online = true;
+  p.clients = 1;
+  p.mails.length = 0;
+  if (!app) return;
+  await app.leave();
+  await db.query('delete from attempts'); // the server lets one place make ten accounts in a quarter of an hour
+});
+
+test('talks to the live site, and to nothing else', () => assert.equal(SITE, 'https://wheretowork-riyadh.vercel.app'));
+
+test('signs up with an Arabic file name, and is still signed in after the app was closed', async () => {
+  const email = await join();
+  assert.equal(app.account.email, email);
+  assert.equal(app.account.cv, NAME);
+  assert.equal(p.secret.size, 1);
+  assert.ok(
+    ![...p.kept.values()].join().includes([...p.secret.values()][0]),
+    'the session is only in the encrypted store',
+  );
+  await app.wake();
+  assert.equal(app.account.email, email);
+});
+
+test('says why an account was refused', async () => {
+  const email = await join();
+  await app.leave();
+  assert.equal(await app.enter(true, email, 'secret1', CV), 'taken');
+  assert.equal(await app.enter(false, email, 'not this', null), 'wrong');
+  assert.equal(app.account.email, null);
+  p.online = false;
+  assert.equal(await app.enter(false, email, 'secret1', null), 'down');
+});
+
+test('changes the password and the CV', async () => {
+  const email = await join();
+  assert.equal(await app.newPassword('wrong one', 'secret2'), 'wrong-current');
+  assert.equal(await app.newPassword('secret1', 'secret2'), '');
+  assert.equal(await app.putCv({ name: 'New.pdf', bytes: new TextEncoder().encode('%PDF-1.7 another') }), '');
+  assert.equal(app.account.cv, 'New.pdf');
+  assert.match(new TextDecoder().decode((await app.cvFile()).bytes), /another/);
+  await app.leave();
+  assert.equal(await app.enter(false, email, 'secret2', null), '');
+});
+
+test('leaves nothing of one person for the next, even without a network', async () => {
+  await join();
+  const file = await app.cvFile();
+  assert.deepEqual(file.bytes, PDF);
+  screen.setPending({ slug: 'emdha', name: 'Emdha' });
+  p.online = false;
+  await app.leave();
+  assert.equal(app.account.email, null);
+  assert.equal(p.secret.size, 0);
+  assert.equal(p.files.size, 0);
+  assert.equal(settings.pending, null);
+});
+
+test('deletes the account and everything in it', async () => {
+  const email = await join();
+  assert.equal(await app.erase(), true);
+  assert.equal(app.account.email, null);
+  assert.equal((await db.query('select 1 from users where email = $1', [email])).rows.length, 0);
+});
+
+test('opens the letter in the mail app with the CV, and records it only when the visitor says it was sent', async () => {
+  await join();
+  const { to, file } = await letters.prepare(EMDHA);
+  assert.equal(to, 'jobs@emdha.test');
+  assert.equal(await letters.openMail(EMDHA, { to, file, subject: 'A job', body: 'Hello' }), '');
+  assert.deepEqual(p.mails, [{ recipients: [to], subject: 'A job', body: 'Hello', attachments: [file.uri] }]);
+  assert.equal(app.applied('emdha'), undefined);
+  assert.equal(app.urgent(), 1);
+  assert.equal(await letters.sent(EMDHA, settings.pending), true);
+  assert.equal(app.applied('emdha').subject, 'A job');
+  assert.equal(app.applied('emdha').email, to);
+  assert.equal(settings.pending, null);
+  assert.equal(screen.screen.sent, 'emdha');
+});
+
+test('does not lose the question when the record could not be saved', async () => {
+  await join();
+  const { to, file } = await letters.prepare(EMDHA);
+  await letters.openMail(EMDHA, { to, file, subject: 'A job', body: 'Hello' });
+  p.online = false;
+  assert.equal(await letters.sent(EMDHA, settings.pending), false);
+  assert.equal(settings.pending.slug, 'emdha');
+});
+
+test('says so when the phone has no mail app', async () => {
+  await join();
+  p.clients = 0;
+  assert.equal(
+    await letters.openMail(EMDHA, { to: 'a@b.test', file: { uri: 'x' }, subject: 's', body: 'b' }),
+    'no-mail',
+  );
+  assert.equal(settings.pending, null);
+});
+
+test('changes, counts and deletes an application', async () => {
+  await join();
+  assert.equal(await app.record(EMDHA, 'Company site'), true);
+  assert.equal(app.urgent(), 0);
+  assert.equal(await app.change('emdha', { status: 'Interview' }), true);
+  assert.equal(app.applied('emdha').status, 'Interview');
+  assert.equal(app.urgent(), 1);
+  p.online = false;
+  await app.refresh();
+  assert.equal(app.account.applications.length, 1, 'what was read stays when the network goes');
+  p.online = true;
+  assert.equal(await app.drop('emdha'), true);
+  assert.equal(app.applied('emdha'), undefined);
+});
+
+test('goes back to signing in when the session has ended', async () => {
+  await join();
+  await db.query('delete from sessions');
+  assert.equal(await app.record(EMDHA, 'Email'), false);
+  assert.equal(app.account.email, null);
+});
+
+test('refuses a file that is not a PDF, is empty or is too large', async () => {
+  const choose = async bytes => {
+    p.files.set('x.pdf', bytes);
+    p.choice = { canceled: false, assets: [{ name: 'x.pdf', uri: 'x.pdf' }] };
+    return files.choosePdf();
+  };
+  assert.equal((await choose(new Uint8Array())).why, 'no-cv');
+  assert.equal((await choose(new TextEncoder().encode('hello there'))).why, 'not-pdf');
+  assert.equal((await choose(new Uint8Array(3 * 1024 * 1024 + 1))).why, 'big-cv');
+  assert.equal((await choose(PDF)).size, PDF.length);
+  p.choice = { canceled: true };
+  assert.equal(await files.choosePdf(), null);
+  p.files.clear();
+});

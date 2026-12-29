@@ -1,28 +1,20 @@
 /* Signing up and in. An account needs the visitor's CV, and it says before anything else that the email must be the one on it. */
 import { T } from './lang.js';
 import * as mine from './mine.js';
-import { linesOf, holds } from './cv-letter.js';
+import { holds } from './cv-letter.js';
+import { linesOf } from './cv-text.js';
+import { notGoogle, reasonsIn } from './account-words.js';
 import { leaveToProve, proved } from './send.js';
 import { $, esc, i } from './dom.js';
 import { sound } from './sound.js';
 
 const { play } = sound;
 
-export const WHY = {
-  'no-cv': T('ارفع الـCV بتاعك الأول'),
-  'not-pdf': T('الملف لازم يكون PDF'),
-  'big-cv': T('الملف أكبر من 3 ميجا. صغّره وجرّب تاني.'),
-  'bad-email': T('الإيميل ده مش مكتوب صح'),
-  'bad-password': T('كلمة السر أقصر من 6'),
-  taken: T('الإيميل ده ليه حساب. اختار «عندي حساب» وادخل بيه.'),
-  wrong: T('الإيميل أو كلمة السر غلط'),
-  'too-many': T('محاولات كتير. استنى ربع ساعة وجرّب تاني.'),
-  unproven: T('Google ما أكّدتش الإيميل ده. اختار نفس الإيميل، وجرّب تاني.'),
-  'no-account': T('مفيش حساب بالإيميل ده.'),
-  'wrong-current': T('كلمة السر الحالية غلط'),
-};
-const DOWN = T('الحسابات مش بترد دلوقتي. جرّب كمان شوية.'),
-  OTHER = /@(outlook|hotmail|live|msn|yahoo|ymail|icloud|me|aol|proton|protonmail)\./i;
+export const WHY = reasonsIn(T);
+const DOWN = WHY.down;
+
+/** The phone app sends someone who forgot their password here, because Google confirms addresses to the site only. */
+export const forgotten = new URLSearchParams(location.search).has('forgot');
 
 /** `entered` runs once the visitor is in; `reason` names the company they were recording, if any. */
 export const gate = ({ entered, reason }) => {
@@ -32,7 +24,7 @@ export const gate = ({ entered, reason }) => {
     sure = '';
   /** '' is signing up or in; otherwise 'forgot', 'new' after Google confirmed the address, or 'change' for someone who is signed in. */
   const proof = proved();
-  let step = !proof ? '' : proof.token ? 'new' : 'forgot';
+  let step = proof?.token ? 'new' : proof || forgotten ? 'forgot' : '';
   if (proof) email = proof.email;
   const size = f =>
     f.size < 1e6
@@ -100,7 +92,7 @@ export const gate = ({ entered, reason }) => {
       go.disabled = false;
       go.textContent = T('احفظ الـCV');
       play('no');
-      say(WHY[no] ?? T('الحسابات مش بترد دلوقتي. جرّب كمان شوية.'));
+      say(WHY[no] ?? DOWN);
     };
   };
   const secret = (name, label, auto, note = '') =>
@@ -150,7 +142,7 @@ export const gate = ({ entered, reason }) => {
       if (step === 'forgot') {
         email = form.email.value.trim();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return say(WHY['bad-email'], form.email);
-        if (OTHER.test(email)) {
+        if (notGoogle(email)) {
           play('no');
           return say(
             T('الإيميل ده مش على Google، فمش هنقدر نتأكد إنه بتاعك. استرجاع كلمة السر شغّال مع Gmail بس دلوقتي.'),
@@ -270,7 +262,7 @@ export const gate = ({ entered, reason }) => {
       go.textContent = fresh ? T('اعمل الحساب') : T('ادخل');
       play('no');
       say(
-        WHY[why] ?? T('الحسابات مش بترد دلوقتي. جرّب كمان شوية.'),
+        WHY[why] ?? DOWN,
         {
           'bad-password': form.password,
           wrong: form.password,

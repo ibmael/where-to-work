@@ -6,11 +6,11 @@ on:
     paths:
       [
         'mobile/**',
-        'desk/trip-*.js',
-        'desk/company-list.js',
-        'desk/english.js',
-        'desk/snapshot.json',
-        'desk/transit.json',
+        'desk/*.js',
+        'desk/*.json',
+        'accounts/**',
+        'scripts/make-public.mjs',
+        'scripts/site-local.mjs',
         '.github/workflows/android.yml',
       ]
   workflow_dispatch:
@@ -24,7 +24,12 @@ concurrency:
 
 jobs:
   app:
-    name: Build the app and go a whole trip
+    name: ${{ matrix.flow == 'trip' && 'Build the app and go a whole trip' || 'Sign up, apply and follow up' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # the accounts are tried in a copy of the app that talks to a server on this machine, with an empty database
+        flow: [trip, accounts]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -38,7 +43,9 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: mobile/package-lock.json
+          cache-dependency-path: |
+            mobile/package-lock.json
+            accounts/package-lock.json
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -52,15 +59,19 @@ jobs:
           key: gradle-${{ hashFiles('mobile/package-lock.json', 'mobile/app.json') }}
           restore-keys: gradle-
       - run: npm ci
+      - run: npm ci --prefix ../accounts
       - run: npm test
       # the same code gives the same app, so a change in the test alone does not build it again
       - uses: actions/cache/restore@v4
         id: built
         with:
           path: mobile/android/app/build/outputs/apk/release/app-release.apk
-          key: apk-${{ hashFiles('mobile/package-lock.json', 'mobile/*.js*', 'mobile/src/**', 'mobile/assets/**', 'desk/*.js*') }}
+          key: apk-${{ matrix.flow }}-${{ hashFiles('mobile/package-lock.json', 'mobile/*.js*', 'mobile/src/**', 'mobile/assets/**', 'desk/*.js*', '.github/workflows/android.yml') }}
       - if: steps.built.outputs.cache-hit != 'true'
-        run: npx expo prebuild --platform android --no-install
+        run: |
+          if [ ${{ matrix.flow }} = accounts ]; then sed -i "s#https://.*'#http://localhost:4340'#" src/site.js && cat src/site.js; fi
+          npx expo prebuild --platform android --no-install
+          if [ ${{ matrix.flow }} = accounts ]; then sed -i 's/<application /<application android:usesCleartextTraffic="true" /' android/app/src/main/AndroidManifest.xml; fi
       - name: Build
         if: steps.built.outputs.cache-hit != 'true'
         run: |
@@ -68,7 +79,7 @@ jobs:
           mkdir -p e2e/out
           cd android && ./gradlew assembleRelease --no-daemon --build-cache 2>&1 | tee ../e2e/out/build.txt | tail -60
       - uses: actions/cache/save@v4
-        if: steps.gradle.outputs.cache-hit != 'true' && steps.built.outputs.cache-hit != 'true'
+        if: matrix.flow == 'trip' && steps.gradle.outputs.cache-hit != 'true' && steps.built.outputs.cache-hit != 'true'
         with:
           path: |
             ~/.gradle/caches
@@ -80,7 +91,7 @@ jobs:
           path: mobile/android/app/build/outputs/apk/release/app-release.apk
           key: ${{ steps.built.outputs.cache-primary-key }}
       - name: Hand over a trial file from a working branch
-        if: github.ref != 'refs/heads/main'
+        if: matrix.flow == 'trip' && github.ref != 'refs/heads/main'
         run: |
           mkdir /tmp/apk && cp android/app/build/outputs/apk/release/app-release.apk /tmp/apk/WhereToWork.apk
           cd /tmp/apk && git init -q && git checkout -qb android-trial-file && git add -A
@@ -91,7 +102,15 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - run: curl -fsSL https://get.maestro.mobile.dev | bash && echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
-      - name: Go a whole trip with the screen off
+      - name: Start the accounts on this machine
+        if: matrix.flow == 'accounts'
+        working-directory: .
+        run: |
+          echo '{"emdha":{"general":[{"email":"jobs@company.test"}]}}' > desk/contacts.json
+          node scripts/make-public.mjs
+          nohup node scripts/site-local.mjs 4340 > /tmp/site.txt 2>&1 &
+          sleep 5 && curl -fsS http://localhost:4340/api/applications
+      - name: Use the app on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -107,26 +126,39 @@ jobs:
             adb install android/app/build/outputs/apk/release/app-release.apk
             adb shell settings put global hide_error_dialogs 1
             adb logcat -c
-            node e2e/trip.mjs > e2e/out/run.txt 2>&1; echo $? > e2e/out/code.txt; cat e2e/out/run.txt; adb logcat -d > e2e/out/logcat.txt; adb logcat -d --pid=$(adb shell pidof com.ibmael.wheretowork) > e2e/out/app.txt; adb exec-out screencap -p > e2e/out/last.png; (adb shell settings get secure location_mode; adb shell dumpsys package com.ibmael.wheretowork | grep -E 'permission.*(LOCATION|NOTIF)'; adb shell dumpsys activity activities | grep -i resumed; adb shell dumpsys location | head -150) > e2e/out/place.txt; exit $(cat e2e/out/code.txt)
+            node e2e/${{ matrix.flow }}.mjs > e2e/out/run.txt 2>&1; echo $? > e2e/out/code.txt; cat e2e/out/run.txt; adb logcat -d > e2e/out/logcat.txt; adb logcat -d --pid=$(adb shell pidof com.ibmael.wheretowork) > e2e/out/app.txt; adb exec-out screencap -p > e2e/out/last.png; (adb shell settings get secure location_mode; adb shell dumpsys package com.ibmael.wheretowork | grep -E 'permission.*(LOCATION|NOTIF)'; adb shell dumpsys activity activities | grep -i resumed; adb shell dumpsys location | head -150) > e2e/out/place.txt; exit $(cat e2e/out/code.txt)
       - name: Keep the pictures and the report on their own branch
         if: always()
         run: |
           rm -rf /tmp/report && mkdir /tmp/report
-          find e2e/out ~/.maestro/tests -name '*.png' -exec cp {} /tmp/report/ \; 2>/dev/null || true
+          find e2e/out ~/.maestro/tests \( -name '*.png' -o -name '*.mp4' \) -exec cp {} /tmp/report/ \; 2>/dev/null || true
           cp e2e/out/*.txt /tmp/report/ || true
           tail -400 /tmp/report/build.txt > /tmp/report/build-end.txt && rm -f /tmp/report/build.txt || true
           grep -vi maestro /tmp/report/logcat.txt | grep -E 'AndroidRuntime|wheretowork|ExpoLocation|FATAL|Permission|TextToSpeech' | tail -400 > /tmp/report/app-log.txt || true
           rm -f /tmp/report/logcat.txt
           ls -la android/app/build/outputs/apk/release > /tmp/report/size.txt || true
-          cd /tmp/report && git init -q && git checkout -qb android-report && git add -A
+          cd /tmp/report && git init -q && git checkout -qb android-report-${{ matrix.flow }} && git add -A
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Report of ${{ github.sha }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" android-report
-      - name: Offer the app
-        if: github.ref == 'refs/heads/main'
-        env:
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" android-report-${{ matrix.flow }}
+
+  offer:
+    name: Offer the app
+    if: github.ref == 'refs/heads/main'
+    needs: app
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          key: apk-trip-${{ hashFiles('mobile/package-lock.json', 'mobile/*.js*', 'mobile/src/**', 'mobile/assets/**', 'desk/*.js*', '.github/workflows/android.yml') }}
+          fail-on-cache-miss: true
+      - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(node -p "require('./app.json').expo.version")
-          cp android/app/build/outputs/apk/release/app-release.apk "WhereToWork-$version.apk"
-          gh release view "android-v$version" > /dev/null 2>&1 || gh release create "android-v$version" --prerelease --title "WhereToWork for Android $version" --notes "First trial version: the map, the search, and directions that go on with the screen off."
+          version=$(node -p "require('./mobile/app.json').expo.version")
+          cp mobile/android/app/build/outputs/apk/release/app-release.apk "WhereToWork-$version.apk"
+          gh release view "android-v$version" > /dev/null 2>&1 || gh release create "android-v$version" --prerelease --title "WhereToWork for Android $version" --notes "The map, directions with the screen off, your account and CV, applying from your own mail, and your applications."
           gh release upload "android-v$version" "WhereToWork-$version.apk" --clobber

@@ -1,37 +1,44 @@
 /* The aerial map with the companies, the way and the visitor. */
-import { Camera, GeoJSONSource, Images, Layer, Map } from '@maplibre/maplibre-react-native';
+import { Camera, GeoJSONSource, Images, Layer, Map, Marker } from '@maplibre/maplibre-react-native';
 import { Component, memo, useEffect, useMemo, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Animated, StyleSheet, View } from 'react-native';
 import { fc, ft } from '../../desk/geo.js';
 import { circleAround } from '../../desk/trip-line.js';
+import { applied, useAccount } from './account';
 import { mapStyle } from './map-style';
-import { fromPoint, open, setHeld, trip, ui, useTrip } from './trip';
+import { still, to } from './motion';
+import { pick, useScreen } from './screen';
+import { fromPoint, setHeld, trip, ui, useTrip } from './trip';
 import { C } from './ui';
 
 // without 'literal' the native side reads the name of the letters as a formula, and draws no names
 const BOLD = ['literal', ['Noto Sans Bold']];
-const START = { center: [46.6405, 24.7605], zoom: 11.5 };
+const START = { center: [46.6405, 24.7605], zoom: 11.5 },
+  ABOVE = { ...START, zoom: 9.9 }; // where the opening leaves the visitor
 const wide = k => ['interpolate', ['linear'], ['zoom'], 10, 4 * k, 17, 12 * k],
   round = { 'line-cap': 'round', 'line-join': 'round' },
   halo = { 'text-color': '#fff', 'text-halo-color': 'rgba(8,12,10,0.9)', 'text-halo-width': 1.8 };
 const point = (at, props) => ft({ type: 'Point', coordinates: at }, props),
   line = (points, props) => ft({ type: 'LineString', coordinates: points }, props);
 
-const Companies = memo(function Companies({ all, picking }) {
-  const points = useMemo(() => fc(all.map(c => point(c.at, { slug: c.slug, name: c.name, color: c.look[0] }))), [all]);
+const Companies = memo(function Companies({ all, picking, applications }) {
+  const points = useMemo(
+    () => fc(all.map(c => point(c.at, { slug: c.slug, name: c.name, color: c.look[0], done: !!applied(c.slug) }))),
+    [all, applications],
+  );
   return (
     <GeoJSONSource
       id="companies"
       data={points}
       hitbox={{ top: 14, right: 14, bottom: 14, left: 14 }}
-      onPress={picking ? undefined : e => open(e.nativeEvent.features[0]?.properties.slug)}
+      onPress={picking ? undefined : e => pick(e.nativeEvent.features[0]?.properties.slug)}
     >
       <Layer
         id="company-dots"
         type="circle"
         paint={{
           'circle-color': ['get', 'color'],
-          'circle-stroke-color': '#fff',
+          'circle-stroke-color': ['case', ['get', 'done'], C.act, '#fff'],
           'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 10, 1, 15, 2.5],
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 3.5, 15, 7],
         }}
@@ -189,13 +196,38 @@ const Me = ({ me }) => (
   </>
 );
 
+/** A slow ring round the chosen company, so that the eye finds it among the others. */
+function Beat() {
+  const t = useRef(null);
+  t.current ??= new Animated.Value(0);
+  useEffect(() => {
+    if (still.on) return;
+    const run = Animated.loop(to(t.current, 1, 1900));
+    run.start();
+    return () => run.stop();
+  }, []);
+  if (still.on) return null;
+  return (
+    <View style={styles.beat} pointerEvents="none">
+      <Animated.View
+        style={[
+          styles.ring,
+          {
+            opacity: t.current.interpolate({ inputRange: [0, 1], outputRange: [0.9, 0] }),
+            transform: [{ scale: t.current.interpolate({ inputRange: [0, 1], outputRange: [0.25, 1] }) }],
+          },
+        ]}
+      />
+    </View>
+  );
+}
+
 /** A frame around places, with room for the buttons over the map. */
 const around = points => {
   const x = points.map(p => p[0]),
     y = points.map(p => p[1]);
   return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)];
 };
-const ROOM = { top: 70, right: 60, bottom: 40, left: 60 };
 
 /** A map that breaks leaves its place empty. The list and the directions go on without it. */
 export class Safe extends Component {
@@ -209,17 +241,32 @@ export class Safe extends Component {
   }
 }
 
-export function CityMap({ picking, onPicked }) {
+/** `top` and `bottom` are what covers the map: the search above it and the panel below. */
+export function CityMap({ picking, onPicked, onReady, opened, top, bottom }) {
   const { lang, all, state } = useTrip(),
     camera = useRef(null),
     style = useMemo(() => mapStyle(lang), [lang]),
+    { shown } = useScreen(),
+    { applications } = useAccount(),
+    room = { top, bottom, left: 0, right: 0 },
     { company, me, moving, by, on, car, there, options } = state,
     way = moving && me ? Math.round(me.facing ?? trip.bearing()) : undefined;
 
+  const ease = more => camera.current?.easeTo({ padding: room, ...more });
+  // the opening goes down into the map, and the map goes on with the same movement
   useEffect(() => {
-    if (company && !me && !picking)
-      camera.current?.easeTo({ center: company.at, zoom: 16, pitch: 45, bearing: 0, duration: 900 });
+    if (opened && !company && !me) ease({ ...START, duration: still.on ? 0 : 1700 });
+  }, [opened]);
+  useEffect(() => {
+    if (company && !me && !picking) ease({ center: company.at, zoom: 16, pitch: 45, bearing: 0, duration: 1100 });
   }, [company, me, picking]);
+  // the panel moved: what was in the middle of the free part stays there
+  const rested = useRef(bottom);
+  useEffect(() => {
+    if (rested.current === bottom) return;
+    rested.current = bottom;
+    if (company && !moving && !me) ease({ center: company.at, duration: 350 });
+  }, [bottom]);
 
   // the whole way, when it is chosen or found
   const legs = trip.legs(),
@@ -227,14 +274,19 @@ export function CityMap({ picking, onPicked }) {
   useEffect(() => {
     if (!company || !me || moving || there || !ready) return;
     const points = by === 'car' ? car.line.points : legs.flatMap(l => l.path);
-    camera.current?.fitBounds(around(points), { padding: ROOM, pitch: 0, bearing: 0, duration: 1100 });
+    camera.current?.fitBounds(around(points), {
+      padding: { top: top + 50, bottom: bottom + 30, left: 50, right: 50 },
+      pitch: 0,
+      bearing: 0,
+      duration: 1100,
+    });
     // the walks are drawn street by street later, and the frame stays as it is
   }, [company?.slug, by, on, !!ready, moving, options]);
 
   useEffect(() => {
     if (!moving || !ui.held || !me) return;
     const ride = by === 'transit' && trip.legs()?.[state.leg]?.ride;
-    camera.current?.easeTo({
+    ease({
       center: me.at,
       zoom: ride ? 15 : by === 'car' ? 16.5 : 17.5,
       pitch: ride ? 30 : 55,
@@ -244,10 +296,10 @@ export function CityMap({ picking, onPicked }) {
   }, [me, moving, ui.held, state.leg, by]);
 
   useEffect(() => {
-    if (there) camera.current?.easeTo({ center: company.at, zoom: 17.5, pitch: 30, duration: 900 });
+    if (there) ease({ center: company.at, zoom: 17.5, pitch: 30, duration: 900 });
   }, [there]);
   useEffect(() => {
-    if (!company && me) camera.current?.easeTo({ center: me.at, zoom: 14, pitch: 0, bearing: 0, duration: 900 });
+    if (!company && me) ease({ center: me.at, zoom: 14, pitch: 0, bearing: 0, duration: 900 });
   }, [company, me]);
 
   return (
@@ -257,7 +309,8 @@ export function CityMap({ picking, onPicked }) {
         mapStyle={style}
         compass={false}
         logo={false}
-        attributionPosition={{ bottom: 28, left: 8 }}
+        attributionPosition={{ bottom: Math.round(bottom) + 8, left: 8 }}
+        onDidFinishLoadingMap={onReady}
         onPress={e => {
           if (!picking) return;
           fromPoint(e.nativeEvent.lngLat);
@@ -265,11 +318,16 @@ export function CityMap({ picking, onPicked }) {
         }}
         onRegionWillChange={e => e.nativeEvent.userInteraction && setHeld(false)}
       >
-        <Camera ref={camera} initialViewState={START} />
+        <Camera ref={camera} initialViewState={ABOVE} />
         <Images images={{ going: require('../assets/going.png') }} />
-        <Companies all={all} picking={picking || moving} />
+        <Companies all={shown ?? all} picking={picking || moving} applications={applications} />
         <Way state={state} />
         {me && <Me me={{ ...me, way }} />}
+        {company && !moving && (
+          <Marker key={company.slug} lngLat={company.at}>
+            <Beat />
+          </Marker>
+        )}
         {company && (
           <GeoJSONSource id="chosen" data={fc([point(company.at, { name: company.name })])}>
             <Layer
@@ -301,3 +359,8 @@ export function CityMap({ picking, onPicked }) {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  beat: { width: 120, height: 120 },
+  ring: { width: 120, height: 120, borderRadius: 60, borderWidth: 3, borderColor: C.act },
+});

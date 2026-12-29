@@ -1,0 +1,161 @@
+/* The visitor's own page: their email, their CV, the language, and leaving. */
+import { useEffect, useState } from 'react';
+import { BackHandler, Linking, StyleSheet, View } from 'react-native';
+import app from '../app.json';
+import { account, erase, leave, refresh, useAccount } from './account';
+import { Forgot, Gate, NewCv, NewPassword } from './gate';
+import { Rise } from './motion';
+import { SITE } from './site';
+import { refuse } from './touch';
+import { swapLanguage, useTrip } from './trip';
+import { Button, C, Icon, Press, Say, Switch } from './ui';
+
+const Row = ({ icon, name, words, onPress, color = C.ink, ...rest }) => (
+  <Press accessibilityRole="button" onPress={onPress} {...rest} style={styles.row}>
+    <Icon name={icon} size={20} color={color === C.ink ? C.soft : color} />
+    <View style={styles.fill}>
+      <Say face="bold" color={color}>
+        {name}
+      </Say>
+      {!!words && (
+        <Say size={13} color={C.soft} numberOfLines={1}>
+          {words}
+        </Say>
+      )}
+    </View>
+  </Press>
+);
+
+export function Me() {
+  const { T, lang } = useTrip(),
+    { email, known, cv } = useAccount(),
+    [step, setStep] = useState(''),
+    [forgot, setForgot] = useState(''),
+    [sure, setSure] = useState(false),
+    [busy, setBusy] = useState(''),
+    [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!step) return;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => (setStep(''), true));
+    return () => back.remove();
+  }, [step]);
+  // someone else's half-finished step does not wait for the next person
+  useEffect(() => {
+    setStep('');
+    setSure(false);
+  }, [email]);
+  const ask = mail => {
+    setForgot(mail);
+    setStep('forgot');
+  };
+  if (step === 'forgot') return <Forgot email={forgot} onDone={() => setStep('')} />;
+  if (step === 'pass') return <NewPassword onDone={() => setStep('')} onForgot={ask} />;
+  if (step === 'cv') return <NewCv onDone={() => setStep('')} />;
+
+  const tongue = (
+    <Switch
+      value={lang}
+      onChange={l => l !== lang && swapLanguage()}
+      options={[
+        { id: 'ar', name: 'العربية', testID: 'lang-ar' },
+        { id: 'en', name: 'English', testID: 'lang-en' },
+      ]}
+    />
+  );
+  if (!known) return null;
+  if (email === null)
+    return (
+      <View style={styles.stack}>
+        <Gate onForgot={ask} />
+        {tongue}
+      </View>
+    );
+  if (email === undefined)
+    return (
+      <Rise style={styles.stack}>
+        <Say face="title" size={24} accessibilityRole="header">
+          {T('الحسابات مش بترد')}
+        </Say>
+        <Say color={C.soft}>{T('الخريطة شغّالة عادي. اتأكد من النت وجرّب تاني.')}</Say>
+        <Button kind="main" icon="RefreshCw" label={T('جرّب تاني')} onPress={refresh} />
+        {tongue}
+      </Rise>
+    );
+  return (
+    <Rise style={styles.stack}>
+      <Say face="title" size={26} accessibilityRole="header">
+        {T('حسابي')}
+      </Say>
+      <View style={styles.card}>
+        <View style={styles.row}>
+          <Icon name="Mail" size={20} color={C.act} />
+          <View style={styles.fill}>
+            <Say size={13} color={C.soft}>
+              {T('بتقدّم بالإيميل ده')}
+            </Say>
+            <Say face="bold" testID="who" numberOfLines={1}>
+              {email}
+            </Say>
+          </View>
+        </View>
+        {!!cv && (
+          <Row icon="Paperclip" name={cv} words={T('وبالـCV ده. اضغط عشان تغيّره')} onPress={() => setStep('cv')} />
+        )}
+      </View>
+      {!cv && <NewCv />}
+      {tongue}
+      <View style={styles.card}>
+        <Row icon="KeyRound" name={T('غيّر كلمة السر')} onPress={() => setStep('pass')} />
+        <Row
+          icon="ShieldCheck"
+          name={T('الخصوصية')}
+          onPress={() => Linking.openURL(`${SITE}/privacy.html`).catch(() => {})}
+        />
+        <Row
+          testID="leave"
+          icon="LogOut"
+          name={busy === 'leave' ? T('لحظة…') : T('اخرج')}
+          disabled={!!busy}
+          onPress={async () => {
+            setBusy('leave');
+            await leave();
+            setBusy('');
+          }}
+        />
+        <Row
+          testID="erase"
+          icon="Trash2"
+          color={C.bad}
+          name={sure ? T('اضغط تاني لمسح الحساب وكل اللي فيه') : T('امسح حسابي')}
+          words={sure ? T('الـCV وكل تقديماتك هيتمسحوا، ومش هيرجعوا.') : ''}
+          disabled={!!busy}
+          onPress={async () => {
+            if (!sure) return (refuse(), setSure(true));
+            setBusy('erase');
+            const ok = await erase();
+            setBusy('');
+            if (account.email) setFailed(!ok);
+          }}
+        />
+      </View>
+      {failed && <Say color={C.bad}>{T('ما نفعش. جرّب تاني')}</Say>}
+      <Say size={12.5} color={C.soft}>
+        WhereToWork {app.expo.version}
+      </Say>
+    </Rise>
+  );
+}
+
+const styles = StyleSheet.create({
+  stack: { gap: 16 },
+  fill: { flex: 1 },
+  card: { borderRadius: 20, backgroundColor: C.up, overflow: 'hidden' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    minHeight: 60,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+});

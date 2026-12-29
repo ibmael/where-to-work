@@ -1,13 +1,12 @@
-/* One company, the ways to reach it, and the directions while the visitor moves. */
+/* The ways to reach one company, and the directions while the visitor moves. */
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { domain, hasSite } from '../../desk/company-list.js';
 import { describeStep, formatDuration, stepIcon } from '../../desk/trip-directions.js';
 import { ICON } from '../../desk/trip-guide.js';
 import { minutesOf, tiny } from '../../desk/trip-progress.js';
 import { ahead } from '../../desk/trip-roads.js';
-import { choose, close, fromHere, leave, setHeld, start, stop, toggleVoice, trip, ui, useTrip } from './trip';
-import { Button, C, Icon, Say, Square } from './ui';
+import { choose, fromHere, leave, setHeld, start, stop, toggleVoice, trip, ui, useTrip } from './trip';
+import { Button, C, Icon, Say } from './ui';
 
 const vehicle = l => (l.ride.k === 'm' ? 'TrainFront' : 'Bus');
 
@@ -302,34 +301,10 @@ function Choosing({ onPick }) {
 }
 
 export function Way({ onPick }) {
-  const { T, rtl, state } = useTrip(),
-    { company: c, moving } = state;
+  const { state } = useTrip(),
+    { company, moving } = state;
   return (
-    <ScrollView key={c.slug + moving} contentContainerStyle={styles.pane}>
-      <View style={styles.line}>
-        {!moving && <Square icon={rtl ? 'ArrowRight' : 'ArrowLeft'} name={T('رجوع')} onPress={close} />}
-        <View style={styles.fill}>
-          <Say face="title" size={moving ? 15 : 19} accessibilityRole="header" numberOfLines={2}>
-            {c.name}
-          </Say>
-          {!moving && (
-            <Say size={13} color={C.soft}>
-              {c.about}
-            </Say>
-          )}
-        </View>
-      </View>
-      {!moving && hasSite(c) && (
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel={`${T('موقع الشركة')} ${domain(c)}`}
-          onPress={() => Linking.openURL(c.web).catch(() => {})}
-          style={styles.site}
-        >
-          <Icon name="Globe" size={16} color={C.act} />
-          <Say size={14}>{domain(c)}</Say>
-        </Pressable>
-      )}
+    <ScrollView key={company.slug + moving} contentContainerStyle={styles.pane}>
       {moving ? <Moving /> : <Choosing onPick={onPick} />}
     </ScrollView>
   );
@@ -339,7 +314,6 @@ const styles = StyleSheet.create({
   pane: { gap: 14, paddingHorizontal: 16, paddingBottom: 32 },
   fill: { flex: 1 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  site: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, alignSelf: 'flex-start' },
   turn: {
     flexDirection: 'row',
     alignItems: 'center',

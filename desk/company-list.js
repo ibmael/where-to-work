@@ -60,3 +60,8 @@ export const domain = c =>
     .replace(/^https?:\/\/(www\.)?/i, '')
     .split(/[/?#]/)[0]
     .toLowerCase();
+/** The company's own page when its site links to one, or else LinkedIn's search for its name. */
+export const linkedIn = (c, page) =>
+  page
+    ? `https://www.linkedin.com/${page.split('/').map(encodeURIComponent).join('/')}`
+    : `https://www.linkedin.com/search/results/companies/?keywords=${encodeURIComponent(c.en)}`;

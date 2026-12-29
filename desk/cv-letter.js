@@ -1,5 +1,5 @@
 /* Writes the application from the visitor's own CV. Every fact in it is copied from the file; what is not there is left out.
-   The file is read in the browser, and its text goes nowhere. */
+   No page here, so the phone app shares it. cv-text.js reads the file. */
 const HEAD = {
   summary:
     /^(professional |career |personal )?(summary|profile|about( me)?|objective|statement)$|^(الملخص|ملخص|نبذة|الهدف|هدف)( .{0,20})?$/i,
@@ -36,30 +36,6 @@ export const sound = raw => {
       .filter(Boolean);
   kept.arabic = arabic(raw.join(' ').normalize('NFKC'));
   return kept;
-};
-
-/** The lines of a PDF, in the order they were written. */
-export const linesOf = async file => {
-  const pdf = await import('./lib/pdf.min.mjs');
-  pdf.GlobalWorkerOptions.workerSrc = new URL('lib/pdf.worker.min.mjs', import.meta.url).href;
-  const task = pdf.getDocument({ data: new Uint8Array(await file.arrayBuffer()), verbosity: 0 });
-  try {
-    const doc = await task.promise;
-    let out = '';
-    for (let n = 1; n <= Math.min(5, doc.numPages); n++) {
-      let y = null;
-      for (const x of (await (await doc.getPage(n)).getTextContent()).items) {
-        if (x.str === undefined) continue;
-        if (y !== null && Math.abs(x.transform[5] - y) > 4 && !out.endsWith('\n')) out += '\n';
-        y = x.transform[5];
-        out += x.str + (x.hasEOL ? '\n' : '');
-      }
-      out += '\n';
-    }
-    return sound(out.split('\n'));
-  } finally {
-    task.destroy();
-  }
 };
 
 /** What the CV says about its owner. A field that is not clear stays empty. */

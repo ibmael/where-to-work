@@ -25,6 +25,68 @@ export const MORE = {
   'موقع الشركة': 'Company website',
   'غيّر نقطة البداية': 'Change the starting point',
   'وصلت {0}': 'You have reached {0}',
+  'قدّم من صفحات الشركة': 'Apply on the company’s own pages',
+  'قدّمت من مكان تاني؟': 'Applied another way?',
+  'سجّلها هنا عشان تتابعها مع الباقي.': 'Record it here to follow it with the others.',
+  'من موقعهم': 'On their site',
+  'مفيش تطبيق إيميل على الموبايل. نزّل Gmail وادخل بإيميلك، وارجع ابعتها.':
+    'This phone has no mail app. Install Gmail, sign in with your email, then come back and send it.',
+  'تطبيق الإيميل ما اتفتحش. جرّب تاني.': 'The mail app did not open. Try again.',
+  'افتحها في إيميلي وابعتها': 'Open it in my mail and send',
+  'هتفتح جاهزة ومعاها الـCV. ابعتها من {0} عشان الرد يرجعلك عليه.':
+    'It opens ready, with your CV attached. Send it from {0} so the reply reaches you there.',
+  'الشركة دي مش ناشرة إيميل. خد الرسالة معاك وقدّم من صفحاتها.':
+    'This company has not published an email. Take the letter with you and apply on its own pages.',
+  'إيميل الشركة ما وصلش. اتأكد من النت وجرّب تاني.':
+    'The company’s email did not arrive. Check your connection and try again.',
+  'انسخ الرسالة أو شاركها': 'Copy or share the letter',
+  'بعتّ الرسالة؟': 'Did you send the letter?',
+  'لو دوست إرسال في تطبيق الإيميل، هنسجّلها في تقديماتك ونفكّرك تتابعها بعد أسبوع.':
+    'If you pressed send in the mail app, we will record it in your applications and remind you to follow up after a week.',
+  'أيوه، سجّلها': 'Yes, record it',
+  'لسه، ارجع للرسالة': 'Not yet, back to the letter',
+  'ارفع الـCV مرة واحدة. هنكتبلك رسالة لكل شركة من كلامه، وتبعتها من إيميلك.':
+    'Upload your CV once. We write a letter to each company from its words, and you send it from your own mail.',
+  'الخريطة شغّالة عادي. اتأكد من النت وجرّب تاني.': 'The map still works. Check your connection and try again.',
+  'قدّمت هنا {0}': 'You applied here: {0}',
+  'الحالة:': 'Status:',
+  'افتح تقديماتي': 'Open my applications',
+  'آخر 14 يوم': 'The last 14 days',
+  'إيه اللي حصل؟': 'What happened?',
+  'اضغط تاني للمسح': 'Press again to delete',
+  'ما اتسجّلتش. اتأكد من النت وجرّب تاني.': 'It was not saved. Check your connection and try again.',
+  'هنا هتتابع تقديماتك': 'Follow your applications here',
+  'مين مستني رد، ومين رد عليك، وإمتى تكلّمهم تاني. محتاج حساب عشان نحفظها لك.':
+    'Who has not answered, who has, and when to write again. You need an account so we can keep them for you.',
+  'بعتّ رسالة {0}؟': 'Did you send the letter to {0}?',
+  'قولنا عشان نسجّلها ونفكّرك تتابعها': 'Tell us, so we can record it and remind you to follow up',
+  'لسه ما قدّمتش': 'No applications yet',
+  'اختار شركة من الخريطة ودوس «قدّم». هنكتبلك الرسالة، وهتلاقيها هنا بعد ما تبعتها.':
+    'Choose a company on the map and press “Apply”. We write the letter, and you find it here once it is sent.',
+  تقديماتي: 'Applications',
+  'ردّوا {0} من {1}': '{0} of {1} answered',
+  'اتسجّلت: {0}': 'Recorded: {0}',
+  'شيلها من المحفوظة': 'Remove from saved',
+  'احفظ الشركة': 'Save the company',
+  'صفحة الوظايف': 'Careers page',
+  'نفس الإيميل المكتوب في الـCV، عشان الشركات هترد عليه.':
+    'The one written on your CV, because companies will answer it.',
+  'بنحفظ إيميلك والـCV والشركات اللي سجّلتها بس. الـCV بيظهر لك إنت بس، وتقدر تمسح الحساب وكل اللي فيه في أي وقت.':
+    'We keep only your email, your CV and the companies you record. Only you can see the CV, and you can delete the account and everything in it at any time.',
+  تمام: 'Done',
+  'هنفتحلك الموقع. Google هتأكد إن الإيميل بتاعك، وتكتب كلمة سر جديدة، وترجع تدخل بيها هنا. الـCV وتقديماتك هيفضلوا زي ما هم.':
+    'We will open the site. Google confirms that the email is yours, you write a new password, then come back and sign in with it here. Your CV and applications stay as they are.',
+  'الأقرب ليك': 'Nearest to you',
+  محفوظة: 'Saved',
+  'ما قدّمتش': 'Not applied',
+  'لسه ما حفظتش شركات. افتح شركة ودوس على العلامة اللي جنب اسمها.':
+    'Nothing saved yet. Open a company and press the bookmark beside its name.',
+  حسابي: 'Account',
+  'وبالـCV ده. اضغط عشان تغيّره': 'And with this CV. Press to change it',
+  'الـCV وكل تقديماتك هيتمسحوا، ومش هيرجعوا.': 'Your CV and all your applications are deleted for good.',
+  '{0} محتاجينك': '{0} need you',
+  'خبّي كلمة السر': 'Hide the password',
+  الخريطة: 'Map',
   الكل: 'All',
   رجوع: 'Back',
 };

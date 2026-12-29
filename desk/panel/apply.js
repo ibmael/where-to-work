@@ -1,9 +1,10 @@
 /* A visitor's application: the letter written from their CV, sending it, and recording it. */
 import * as gmail from '../send.js';
 import * as mine from '../mine.js';
-import { hasSite } from '../companies.js';
+import { hasSite, linkedIn as pageOf } from '../companies.js';
 import { pages } from '../contacts.js';
-import { letter as application, factsOf, linesOf } from '../cv-letter.js';
+import { letter as application, factsOf } from '../cv-letter.js';
+import { linesOf } from '../cv-text.js';
 import { $, esc, i } from '../dom.js';
 import { RTL, T } from '../lang.js';
 import { sound } from '../sound.js';
@@ -11,11 +12,7 @@ import { store } from './shared.js';
 
 export function apply(app) {
   const { cheer, drawCard, drawList, root, state, ticket, track } = app;
-  /** The company's own page when its site links to one, or else LinkedIn's search for its name. */
-  const linkedIn = c =>
-    pages[c.slug]
-      ? `https://www.linkedin.com/${pages[c.slug].split('/').map(encodeURIComponent).join('/')}`
-      : `https://www.linkedin.com/search/results/companies/?keywords=${encodeURIComponent(c.en)}`;
+  const linkedIn = c => pageOf(c, pages[c.slug]);
 
   const doors = c =>
     `<h3>${T('صفحات الشركة')}</h3>
