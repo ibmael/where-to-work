@@ -2,7 +2,7 @@
   "expo": {
     "name": "WhereToWork",
     "slug": "where-to-work",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -12,7 +12,7 @@
     ],
     "android": {
       "package": "com.ibmael.wheretowork",
-      "versionCode": 2,
+      "versionCode": 3,
       "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#0f1214",
@@ -44,6 +44,7 @@
           "android": {
             "buildArchs": [
               "arm64-v8a",
+              "armeabi-v7a",
               "x86_64"
             ],
             "useLegacyPackaging": true
