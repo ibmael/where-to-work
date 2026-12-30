@@ -16,7 +16,8 @@ export const EN = {
   'صح، كمّل': 'Yes, go on',
   هراجعه: 'Let me check',
   'تمسح حسابك؟': 'Delete your account?',
-  'الـCV وكل تقديماتك هيتمسحوا، ومش هيرجعوا.': 'Your CV and all your applications are deleted for good.',
+  'حساب {0} هيتمسح، ومعاه الـCV وكل تقديماتك ({1}). مش هيرجعوا.':
+    'The account {0} is deleted for good, with its CV and all its applications ({1}).',
   'تمسح التقديم ده؟': 'Delete this application?',
   'تقديمك على {0} هيتشال من الداشبورد، ومش هيرجع.':
     'Your application to {0} leaves the dashboard, and it cannot be brought back.',

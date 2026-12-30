@@ -176,7 +176,11 @@ export async function tracker() {
         what === 'erase' &&
         !(await sure({
           title: T('تمسح حسابك؟'),
-          words: T('الـCV وكل تقديماتك هيتمسحوا، ومش هيرجعوا.'),
+          words: T(
+            'حساب {0} هيتمسح، ومعاه الـCV وكل تقديماتك ({1}). مش هيرجعوا.',
+            `\u2068${mine.account.email}\u2069`,
+            data?.applications.length ?? 0,
+          ),
           yes: T('امسح حسابي'),
           bad: true,
         }))

@@ -213,6 +213,17 @@ export function handlers(query, mailboxes = {}, prove = async () => null, { code
           ip = place(request);
         await limit(`signup:${ip}`, 10);
         const secret = await hashPassword(password);
+        // one mailbox has one account, also when Gmail's dots are written another way
+        const [name, host] = mailboxOf(email).split('@'),
+          [holder] =
+            host === 'gmail.com'
+              ? await query(
+                  `select 1 from users where proved and split_part(email, '@', 2) in ('gmail.com', 'googlemail.com')
+                  and replace(split_part(split_part(email, '@', 1), '+', 1), '.', '') = $1`,
+                  [name],
+                )
+              : [];
+        if (holder) throw new Refused(409, 'taken');
         // nobody showed that the address was theirs, so it is still free
         if (codes) await query('delete from users where email = $1 and not proved', [email]);
         const [user] = await query(

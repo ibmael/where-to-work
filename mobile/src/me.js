@@ -29,7 +29,7 @@ const Row = ({ icon, name, words, onPress, color = C.ink, ...rest }) => (
 
 export function Me() {
   const { T, lang } = useTrip(),
-    { email, known, cv, portfolio, proving } = useAccount(),
+    { email, known, cv, portfolio, proving, applications } = useAccount(),
     [step, setStep] = useState(''),
     [forgot, setForgot] = useState(''),
     [busy, setBusy] = useState(''),
@@ -150,7 +150,11 @@ export function Me() {
           onPress={async () => {
             const yes = await sure({
               title: T('تمسح حسابك؟'),
-              words: T('الـCV وكل تقديماتك هيتمسحوا، ومش هيرجعوا.'),
+              words: T(
+                'حساب {0} هيتمسح، ومعاه الـCV وكل تقديماتك ({1}). مش هيرجعوا.',
+                `\u2068${email}\u2069`,
+                applications.length,
+              ),
               yes: T('امسح حسابي'),
               bad: true,
             });

@@ -141,10 +141,30 @@ test('deletes an application or the account only after a yes in the middle of th
   await question.locator('.yes').click();
   await expect(site.panel.locator('.tls .open')).toHaveCount(0);
   await site.panel.locator('[data-me=erase]').click();
-  await expect(question).toContainText('for good');
+  await expect(question).toContainText(site.email);
+  await expect(question).toContainText('applications (0)');
   await site.page.keyboard.press('Escape');
   await expect(site.panel.locator('.who')).toContainText(site.email);
   await site.panel.locator('[data-me=erase]').click();
   await question.locator('.yes').click();
   await expect(site.panel.locator('form.gate')).toBeVisible();
+});
+
+test('refuses to open a second account for an email that has one, and loses nothing', async ({ site }) => {
+  const form = site.panel.locator('form.gate');
+  await site.open();
+  await site.signUp();
+  await site.back();
+  await site.company(WITH);
+  await site.panel.locator('[data-tab=cv]').click();
+  await site.panel.locator('.words [data-write=send]').click();
+  await site.panel.locator('.mark [data-mark=show]').click();
+  await site.panel.locator('[data-me=leave]').click();
+  await site.back();
+  await site.join();
+  await expect(form.locator('.say')).toContainText('already');
+  await form.locator('[data-fresh=""]').click();
+  await form.locator('[name=password]').fill(site.password);
+  await form.locator('.go').click();
+  await expect(site.panel.locator('.n1')).toContainText('1');
 });

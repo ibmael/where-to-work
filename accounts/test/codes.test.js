@@ -183,3 +183,19 @@ test('says that a letter came back when its address is known to return them', as
     ['old', 'Replied', false],
   ]);
 });
+
+test('one mailbox has one account, however its Gmail address is written', async () => {
+  start();
+  const { cookie } = await join('one.mailbox@gmail.com');
+  await ask('code', 'PUT', { code: '246810' }, { cookie });
+  assert.equal(
+    (await ask('applications', 'POST', { slug: 'elm', company: 'Elm', source: 'Email' }, { cookie })).status,
+    204,
+  );
+  for (const same of ['one.mailbox@gmail.com', 'onemailbox@gmail.com', 'o.nemailbox+jobs@googlemail.com']) {
+    const { status, body } = await join(same);
+    assert.deepEqual([status, body.error], [409, 'taken'], same);
+  }
+  assert.equal((await read(cookie)).applications.length, 1);
+  assert.equal((await join('another.mailbox@gmail.com')).status, 201);
+});
