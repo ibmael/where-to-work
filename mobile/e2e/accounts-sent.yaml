@@ -11,5 +11,9 @@ appId: com.ibmael.wheretowork
     timeout: 20000
 - waitForAnimationToEnd: { timeout: 5000 }
 - takeScreenshot: 12-recorded
-- assertVisible: { id: 'sent-count' }
 - tapOn: { id: 'back' }
+# the tabs are away while a company is open
+- extendedWaitUntil:
+    visible: '.*التقديمات: 1.*'
+    timeout: 10000
+- takeScreenshot: 12-counted
