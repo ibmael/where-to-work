@@ -1,0 +1,8 @@
+ok   the first turn, screen on [Awake] 180 م، انعطف يمينًا | 29 د، توصل الشركة 8:00 م
+Now forced in to light idle mode
+ok   at the station [Asleep] اركب المترو الأزرق (خط 1)، اتجاه الأول، 4 محطات، وتنزل في مكتبة الملك فهد | 18 د، توصل الشركة 7:49 م
+ok   off the train, and a new walk [Asleep] 20 م، انعطف يمينًا | 8 د، توصل الشركة 7:40 م
+ok   close to the door [Asleep] 50 م، انعطف يسارًا بحدة إلى شارع العليا | 1 د، توصل الشركة 7:33 م
+ok   the notification leaves after arriving: " | "
+ok   nothing is left running
+ok   the map and the app never broke 

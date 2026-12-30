@@ -1,0 +1,41 @@
+Anonymous analytics enabled. To opt out, set MAESTRO_CLI_NO_ANALYTICS environment variable to any value before running Maestro.
+
+Running on test
+ > Flow open
+Launch app "com.ibmael.wheretowork" with clear state... COMPLETED
+Assert that id: search is visible... COMPLETED
+Take screenshot 1-list... COMPLETED
+Tap on id: search... COMPLETED
+Input text Emdha... COMPLETED
+Take screenshot 2-search... COMPLETED
+Tap on id: company-emdha... COMPLETED
+Assert that id: from-here is visible... COMPLETED
+Take screenshot 3-company... COMPLETED
+Tap on id: from-here... COMPLETED
+Tap on (Optional) "(?i)while using the app"... COMPLETED
+Assert that id: transit is visible... COMPLETED
+Scrolling DOWN until id: start is visible with speed 40, visibility percentage 100%, timeout 30000 ms, with centering disabled... COMPLETED
+Wait for animation to end within 8000 ms... COMPLETED
+Take screenshot 4-ways... COMPLETED
+Tap on id: car... COMPLETED
+Wait for animation to end within 6000 ms... COMPLETED
+Take screenshot 5-car... COMPLETED
+Tap on id: transit... COMPLETED
+Tap on id: start... COMPLETED
+Tap on (Optional) "Allow"... COMPLETED
+Assert that id: stop is visible... COMPLETED
+ok   the first turn, screen on [Awake] 180 م، انعطف يمينًا | 29 د، توصل الشركة 8:00 م
+Now forced in to light idle mode
+ok   at the station [Asleep] اركب المترو الأزرق (خط 1)، اتجاه الأول، 4 محطات، وتنزل في مكتبة الملك فهد | 18 د، توصل الشركة 7:49 م
+ok   off the train, and a new walk [Asleep] 20 م، انعطف يمينًا | 8 د، توصل الشركة 7:40 م
+ok   close to the door [Asleep] 50 م، انعطف يسارًا بحدة إلى شارع العليا | 1 د، توصل الشركة 7:33 م
+ok   the notification leaves after arriving: " | "
+ok   nothing is left running
+Running on test
+ > Flow english
+Launch app "com.ibmael.wheretowork" with clear state... COMPLETED
+Assert that id: search is visible... COMPLETED
+Tap on "English"... COMPLETED
+Assert that "Search a company.*" is visible... COMPLETED
+Take screenshot 9-english... COMPLETED
+ok   the map and the app never broke 
