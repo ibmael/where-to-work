@@ -33,6 +33,10 @@ appId: com.ibmael.wheretowork
     timeout: 20000
 - takeScreenshot: 6-files
 - tapOn: 'tester-cv.pdf'
+# on a slow machine the tap counts as a long press, which only marks the file
+- runFlow:
+    when: { visible: '1 selected' }
+    commands: [{ tapOn: 'Select' }]
 - extendedWaitUntil:
     visible: '.*tester-cv.*'
     timeout: 20000
