@@ -311,7 +311,8 @@
 }
 #m .figures {
   display: grid;
-  grid-template-columns: 1.3fr 1fr 1fr;
+  grid-template-columns: max-content 1fr 1fr;
+  column-gap: 1.3rem;
   padding: 0.4rem 1.4rem 0.8rem;
 }
 #m .figures b {
