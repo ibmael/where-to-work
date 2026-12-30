@@ -121,13 +121,15 @@ export function views(app) {
     root.classList.remove('tall');
     for (const [k, el] of Object.entries(views)) el.hidden = k !== v;
     back.hidden = !deeper;
+    // what was looked for on the map would hide most of the dashboard, so the box starts empty there and comes back after it
+    $('.find input', root).value = v === 'track' ? '' : state.query;
     if (v === 'post') drawPost();
     if (v !== 'track') {
       state.wanted = null;
       root.classList.remove('out');
     }
     if (v === 'track') {
-      track.search(state.query);
+      track.search('');
       track.draw(views.track);
       track.refresh().then(() => {
         drawList();

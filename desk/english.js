@@ -9,6 +9,7 @@ export const EN = {
   'حدّث الصفحة': 'Reload the page',
   'الصفحة ما حمّلتش.': 'The page did not load.',
   // accounts
+  'مفيش حاجة مستنياك دلوقتي.': 'Nothing is waiting for you now.',
   'أكّد إيميلك الأول بالكود اللي وصلك.': 'First confirm your email with the code you were sent.',
   'الكود غلط أو وقته خلص. راجعه، أو اطلب كود جديد.':
     'The code is wrong or has expired. Check it, or ask for a new one.',

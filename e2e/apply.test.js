@@ -18,7 +18,7 @@ test('sends one letter with the CV, records it, and shows it in the dashboard', 
   expect(gmail.letters[0]).toContain(`To: ${HR}`);
   expect(gmail.letters[0]).toContain('filename="cv.pdf"');
   await site.panel.locator('.mark [data-mark=show]').click();
-  await expect(site.panel.locator('.tl')).toContainText([WITH.name.en]);
+  await expect(site.panel.locator('.tls .open')).toContainText(WITH.name.en);
 });
 
 test('says why a letter did not leave, keeps it, and records nothing', async ({ site, gmail }) => {
@@ -43,11 +43,17 @@ test('counts every application on the button of the dashboard, and marks a lette
   await site.back();
   await expect(count).toContainText('1');
   await expect(count).not.toHaveClass(/due/);
+  // the company is still written in the search of the map, and it must not hide anything in the dashboard
+  const search = site.panel.locator('.find input');
+  await site.find('nothing like this');
   await site.panel.locator('.follow').click();
   await site.panel.locator('[data-tab=all]').click();
-  await site.panel.locator('.tl').click();
+  await expect(search).toHaveValue('');
+  await site.find(WITH.name.ar);
+  if (!(await site.panel.locator('.tls .open').count())) await site.panel.locator('.tl').click();
   await site.panel.locator('[data-set=Bounced]').click();
   await expect(site.panel.locator('.tls .st')).toHaveClass(/Bounced/);
   await site.back();
+  await expect(search).toHaveValue('nothing like this');
   await expect(count).toContainText('1');
 });

@@ -82,7 +82,13 @@ export async function tracker() {
     tab === 'jobs'
       ? data.positions.filter(p => hit(`${p.title} ${p.company} ${p.flag}`)).map(p => job(p, data.today))
       : data.applications
-          .filter(a => TABS[tab][1](a) && hit(`${a.company} ${a.person} ${a.email} ${a.subject} ${a.notes}`))
+          .filter(
+            a =>
+              TABS[tab][1](a) &&
+              hit(
+                `${a.company} ${by.get(a.slug)?.en ?? ''} ${by.get(a.slug)?.ar ?? ''} ${a.person} ${a.email} ${a.subject} ${a.notes}`,
+              ),
+          )
           .sort((a, b) => (b.repliedOn || b.sentOn).localeCompare(a.repliedOn || a.sentOn))
           .map(a => line(a, { today: data.today, opened, note }));
   const list = () => {
@@ -283,6 +289,13 @@ export async function tracker() {
       reason = why;
     },
     was: slug => was.get(slug),
+    /** The dashboard opens on the application to this company. */
+    aim: slug => {
+      tab = 'all';
+      note = '';
+      opened = was.get(slug)?.id ?? null;
+      limit = Math.max(60, data.applications.length);
+    },
     open: slug => open.get(slug) ?? [],
     count: () => (data ? data.applications.filter(live).length : null),
     urgent: () =>

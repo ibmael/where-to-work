@@ -128,6 +128,7 @@ export const page = ({ data, due: later, tab, tabs, cvNote }) => {
         ${ready.length ? `<button class="need" data-go="jobs"><b>${T('{0} وظيفة مستنياك تقدّم', ready.length)}</b><span>${T('الإيجنت اختارها، وناقصها خطوة منك زي تسجيل دخول')}</span></button>` : ''}
         ${later.length ? `<button class="need" data-go="due"><b>${later.length === 1 ? T('متابعة واحدة ميعادها جه') : T('{0} متابعة ميعادها جه', later.length)}</b><span>${OWNER ? T('قول لإيجنت الشغل: Follow-ups، وهيجهّز الردود') : T('عدّى أسبوع. كلّمهم تاني وسجّل إنك تابعت')}</span></button>` : ''}
         ${drafts.map(x => `<div class="need"><b class="n">${esc(x.company)}</b><span class="n">${esc(x.nextStep || x.notes)}</span></div>`).join('')}
+        ${talks.length || ready.length || later.length || drafts.length ? '' : `<p class="fine">${T('مفيش حاجة مستنياك دلوقتي.')}</p>`}
         <h2>${T('الرد بييجي منين')}</h2>
           <table>
           <tr><th>${T('القناة')}</th><th>${T('بعتّ')}</th><th>${T('ردّوا')}</th><th>${T('مقابلات')}</th></tr>${byChannel(

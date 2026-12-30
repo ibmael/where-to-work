@@ -250,7 +250,11 @@ export function apply(app) {
   };
 
   const mark = async (c, how) => {
-    if (how === 'show') return app.showView('track');
+    if (how === 'show') {
+      track.aim(c.slug);
+      app.showView('track');
+      return $('.tls .open', app.views.track)?.scrollIntoView({ block: 'nearest' });
+    }
     if (how !== 'drop' && (mine.account.email === null || (mine.account.email && !mine.account.cv))) {
       state.wanted = { c, how };
       return app.showView('track');

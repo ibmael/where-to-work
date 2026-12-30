@@ -158,9 +158,9 @@ export function list(app) {
   };
 
   input.oninput = () => {
+    if (root.dataset.view === 'track') return track.search(input.value);
     state.query = input.value;
     if (!post.hidden) return app.drawPost();
-    if (root.dataset.view === 'track') return track.search(state.query);
     if (state.company) app.close();
     refreshList();
   };
