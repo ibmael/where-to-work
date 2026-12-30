@@ -20,6 +20,7 @@ const MIN_CONFIDENCE = 0.7;
  * Software companies that the rules below miss: Overture files Microsoft under party planning, for example.
  * Each one was matched to its place by the address or phone on its own site, or by a second source (December 2026).
  * `at` replaces the point where Overture's own is in another district than the published address.
+ * `source` is the company's own page, for one that Overture does not have. `area` names a district without a boundary.
  */
 const PICKED = JSON.parse(readFileSync(new URL('software.json', import.meta.url), 'utf8'));
 
@@ -147,7 +148,10 @@ const places = await fetchPlaces(
   `confidence >= ${MIN_CONFIDENCE} AND coalesce(operating_status, 'open') = 'open'`,
 );
 const picked = new Map(PICKED.map((p) => [p.id, p]));
-const pickedPlaces = await fetchPlaces(`id IN (${PICKED.map((p) => `'${p.id}'`)})`);
+const pickedPlaces = [
+  ...(await fetchPlaces(`id IN (${PICKED.map((p) => `'${p.id}'`)})`)),
+  ...PICKED.filter((p) => p.source),
+];
 
 const districts = await loadDistricts();
 const taken = new Set();
@@ -187,11 +191,14 @@ for (const place of places) {
   add(place, { ...bothNames(name, place), category, district, website, phone });
 }
 for (const place of pickedPlaces) {
-  const { en, ar = en, website, address, at = [+place.lng, +place.lat] } = picked.get(place.id);
-  const district = districts.find((d) => d.rings.some((ring) => inside(at, ring)));
+  const { en, ar = en, website, address, area, source, at = [+place.lng, +place.lat] } = picked.get(place.id);
+  if (area && !districts.some((d) => d.slug === area.slug)) districts.push({ ...area, rings: [] });
+  const district = districts.find((d) =>
+    area ? d.slug === area.slug : d.rings.some((ring) => inside(at, ring)),
+  );
   if (!district) throw new Error(`${en} is outside every district.`);
   const phone = place.phones?.map(cleanPhone).find(Boolean);
-  add({ ...place, lng: at[0], lat: at[1], address: address ?? place.address }, { en, ar, category: 'software', district, website, phone });
+  add({ ...place, lng: at[0], lat: at[1], address: address ?? place.address }, { en, ar, category: 'software', district, website, phone, source });
 }
 
 const used = new Set(companies.map((c) => c.district));
@@ -212,7 +219,7 @@ console.log(
     .join(', '),
 );
 
-function add(place, { en, ar, category, district, website, phone }) {
+function add(place, { en, ar, category, district, website, phone, source }) {
   let slug = `${latin(en)}`.slice(0, 60).replace(/-+$/, '');
   if (slug.length < 3 || slugs.has(slug)) slug = `${slug || 'company'}-${place.id.slice(0, 8)}`;
   slugs.add(slug);
@@ -228,6 +235,7 @@ function add(place, { en, ar, category, district, website, phone }) {
     address: tidy(place.address ?? '').slice(0, 300) || null,
     website: website ?? null,
     phone: phone ?? null,
+    ...(source && { source }),
   });
 }
 function tidy(text) {

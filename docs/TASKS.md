@@ -5,7 +5,7 @@
 - [x] Entities and configurations: Company, CompanyCategory, District, Job, Favorite, JobApplication
 - [x] Identity tables (schema only, no endpoints yet)
 - [x] Initial migration on SQL Server
-- [x] 944 real companies imported from open data, labelled as unconfirmed
+- [x] 1001 real companies imported from open data, labelled as unconfirmed
 - [x] Search in Arabic and English, with spelling variants
 - [x] Landing page with a live window on the city
 - [x] Aerial photos, lit 3D towers from real outlines and heights, and a plain street map

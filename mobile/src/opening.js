@@ -16,7 +16,7 @@ const SQUEEZE = Math.cos((24.71 * Math.PI) / 180),
   flat = ([x, y]) => [(x - 46.69) * SQUEEZE, 24.712 - y],
   RINGS = 4;
 
-/** The city as shapes, sized to the screen. Each ring of dots is one drawing, so that 944 dots move as four. */
+/** The city as shapes, sized to the screen. Each ring of dots is one drawing, so that 1001 dots move as four. */
 const draw = (all, w, h) => {
   const s = Math.min(w / 0.24, (h * 0.56) / 0.25),
     put = at => {

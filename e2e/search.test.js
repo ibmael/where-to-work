@@ -2,7 +2,7 @@ import { WITH, WITHOUT, careers, companies, expect, test } from './site.js';
 
 test('finds companies in either language', async ({ site }) => {
   await site.open();
-  await expect(site.panel.locator('.found')).toHaveText(`${companies.length} companies`);
+  await expect(site.panel.locator('.found')).toHaveText(`${companies.length.toLocaleString('en')} companies`);
   const both = companies.find(c => c.name.ar && c.name.en && c.name.ar !== c.name.en);
   for (const name of [both.name.ar, both.name.en]) {
     await site.find(name);

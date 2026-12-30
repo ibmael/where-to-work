@@ -2,7 +2,7 @@
 
 ## Live
 
-- 944 companies on an aerial map, searched in Arabic and English, by field, email or careers page
+- 1001 companies on an aerial map, searched in Arabic and English, by field, email or careers page
 - The way there by metro, bus or car, led turn by turn to the door, with a voice
 - Accounts with a CV, a letter written from it, and sending from the visitor's own Gmail
 - A dashboard: who was contacted, who answered, and who to follow up

@@ -1,6 +1,6 @@
 # WhereToWork: companies in Riyadh
 
-An aerial map of 944 companies in Riyadh for people looking for work. Find a company by name, field or district, open its
+An aerial map of 1001 companies in Riyadh for people looking for work. Find a company by name, field or district, open its
 careers page, and see how to get to its door by metro, bus or car. In Arabic (RTL) and English.
 
 ![WhereToWork](desk/cover.jpg)
@@ -26,13 +26,13 @@ dashboard instead: they sign up with the email they apply with and their CV (PDF
 
 | What | Source | How sure |
 |---|---|---|
-| 944 companies | Overture Maps, December 2026 (CDLA-Permissive-2.0, Apache-2.0, CC0) | Real, but nobody has checked them one by one. 126 software companies were added by hand: `tools/places/software.json` says which, and each one's place matches the address or phone on its own site, or a second source |
+| 1001 companies | Overture Maps, December 2026 (CDLA-Permissive-2.0, Apache-2.0, CC0) | Real, but nobody has checked them one by one. 183 software companies were added by hand: `tools/places/software.json` says which, and each one's place matches the address or phone on its own site, or a second source |
 | Districts, tower outlines, heights, streets | OpenStreetMap (ODbL) | Mostly right, with gaps |
 | Tower facades and colours | Written for this project | Approximate. The data has no facades |
 | Aerial photos | Esri World Imagery | Real |
 | Metro and bus stops and lines | Open data of the Royal Commission for Riyadh City (2024 for buses) | Real. Minutes are estimates |
-| Websites and LinkedIn pages | Overture Maps, and links on the companies' own sites | 763 companies have a site, 378 a LinkedIn page. Sites that no longer exist were removed in December 2026 |
-| Careers pages | Collected from the companies' own sites | 254 companies have one |
+| Websites and LinkedIn pages | Overture Maps, and links on the companies' own sites | 820 companies have a site, 421 a LinkedIn page. Sites that no longer exist were removed in December 2026 |
+| Careers pages | Collected from the companies' own sites | 284 companies have one |
 | Walk around the company | Outlines: Overture Maps (OpenStreetMap and Microsoft, ODbL). Streets: OpenFreeMap. Ground height: AWS Terrain Tiles. Drawn with three-map-terrain | Places, outlines, streets and roof photos are real. Walls are drawn, and most heights are estimated from the size of the building |
 | "360° photo" | Link to Google Maps, no key | Real, but the nearest photo can be indoors or next door, and many side streets have none |
 

@@ -15,7 +15,7 @@ public sealed class PlacesImporter(AppDbContext db, ILogger<PlacesImporter> logg
     private sealed record Area(string Slug, string En, string Ar);
     private sealed record Place(
         string Id, string Slug, string En, string Ar, string Category, string District,
-        decimal Lat, decimal Lng, string? Address, string? Website, string? Phone);
+        decimal Lat, decimal Lng, string? Address, string? Website, string? Phone, string? Source);
 
     public async Task ImportAsync(CancellationToken ct = default)
     {
@@ -31,7 +31,8 @@ public sealed class PlacesImporter(AppDbContext db, ILogger<PlacesImporter> logg
         var existing = await db.Companies.Where(x => !x.IsDemo && x.SourceUrl != null).ToDictionaryAsync(x => x.SourceUrl!, ct);
         foreach (var place in file.Companies)
         {
-            var source = $"https://explore.overturemaps.org/?feature=places.place.{place.Id}";
+            // A company that Overture does not have comes with its own page instead.
+            var source = place.Source ?? $"https://explore.overturemaps.org/?feature=places.place.{place.Id}";
             if (!existing.TryGetValue(source, out var company))
             {
                 company = new Company
