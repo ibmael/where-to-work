@@ -31,12 +31,19 @@ if (process.platform !== 'win32')
       .exec('update applications set sent_on = sent_on - 9, follow_up_on = follow_up_on - 9')
       .then(() => console.log('nine days')),
   );
+const boxes = await import('../site/lib/mailboxes.js');
 const api = handlers(
   async (text, values) => (await db.query(text, values)).rows,
-  (await import('../site/lib/mailboxes.js')).default,
+  boxes.default,
   prover((await import('../site/lib/google.js')).CLIENT),
+  // no email leaves this computer: the code is always 123456. With NO_CODES nobody is asked for one.
+  {
+    dead: boxes.dead,
+    codes: process.env.NO_CODES ? null : { send: async () => true, check: async (email, code) => code === '123456' },
+  },
 );
 
+let visit = 0;
 createServer(async (request, response) => {
   const { pathname, search } = new URL(request.url, `http://localhost:${port}`),
     run = api[pathname.replace(/^\/api\//, '')]?.[request.method];
@@ -47,7 +54,8 @@ createServer(async (request, response) => {
     const answer = await run(
       new Request(`http://localhost:${port}${pathname}${search}`, {
         method: request.method,
-        headers: request.headers,
+        // every request counts as another visitor, or a run of the tests would reach the limits of one
+        headers: { ...request.headers, 'x-real-ip': `local-${++visit}` },
         body: parts.length ? Buffer.concat(parts) : undefined,
       }),
     );

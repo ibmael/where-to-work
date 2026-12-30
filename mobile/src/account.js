@@ -1,17 +1,28 @@
 /* The visitor's account: who they are, their CV and what they applied to. The record itself is on the site. */
-import { due, riyadh } from '../../desk/application-record.js';
+import { due, live, riyadh } from '../../desk/application-record.js';
 import { news, together, told } from '../../desk/saved.js';
 import * as api from './api.js';
 import { clearPdf, keepPdf } from './files.js';
 import { keep, keepLast, readLast, settings } from './settings.js';
 import { store } from './store.js';
 
-/** `email` is null when nobody is signed in, and undefined while the accounts do not answer. `known` is true once we have looked,
+/** `proving` is an address that was signed up with and not yet shown to be theirs: until then `email` stays null.
+    `email` is null when nobody is signed in, and undefined while the accounts do not answer. `known` is true once we have looked,
     and `away` while what is shown was read earlier. */
-const box = store({ email: undefined, known: false, cv: null, today: '', applications: [], away: false });
+const box = store({
+  email: undefined,
+  known: false,
+  cv: null,
+  today: '',
+  applications: [],
+  away: false,
+  portfolio: '',
+  proving: '',
+});
 export const account = box.state;
 export const useAccount = box.use;
 
+const NOBODY = { email: null, known: true, cv: null, applications: [], portfolio: '', proving: '' };
 const why = r => (r?.ok ? '' : (r?.json?.error ?? 'down'));
 let file = null;
 /** Everything of one person leaves with them. When the session only ended, a bookmark that the account does not know yet waits. */
@@ -19,10 +30,10 @@ const out = async ended => {
   file = null;
   clearPdf();
   const waits = ended ? Object.fromEntries(Object.entries(settings.waits).filter(([, on]) => on)) : {};
-  keep({ pending: null, saved: Object.keys(waits), waits });
+  keep({ pending: [], saved: Object.keys(waits), waits });
   keepLast(null);
   await api.forget();
-  box.set({ email: null, known: true, cv: null, applications: [] });
+  box.set(NOBODY);
 };
 
 /** Tells the account which companies were marked here. Without the network they wait for the next time. */
@@ -35,15 +46,16 @@ export async function tellSaved() {
 }
 
 export async function refresh() {
-  if (!api.signedIn()) return box.set({ email: null, known: true, cv: null, applications: [] });
+  if (!api.signedIn()) return box.set(NOBODY);
   const r = await api.ask('applications');
   if (r?.ok && r.json && !r.json.email) return out(true); // the session ended after its 30 days
+  if (r?.ok && r.json?.unproved) return box.set({ ...NOBODY, proving: r.json.email });
   // what was read before stays on the screen, and the days go on
   if (!r?.ok || !r.json) return box.set({ known: true, away: true, today: riyadh.day(Date.now()) });
-  const { email, cv, today, applications, saved = [] } = r.json;
+  const { email, cv, today, applications, saved = [], portfolio = '' } = r.json;
   keep({ saved: together(saved, settings.waits) });
-  keepLast({ email, cv, applications });
-  box.set({ email, known: true, cv, today, applications, away: false });
+  keepLast({ email, cv, applications, portfolio });
+  box.set({ email, known: true, cv, today, applications, portfolio, proving: '', away: false });
   tellSaved();
 }
 /** Called once, when the app opens. */
@@ -53,14 +65,40 @@ export const wake = async () => {
   await refresh();
 };
 
-export async function enter(fresh, email, password, cv) {
-  const form = fresh && api.formOf({ email, password }, cv);
+/** When another code may be asked for, and whether the first one left: null when it is not known. */
+export const code = { next: 0, sent: null };
+const codeLeft = sent => {
+  code.sent = sent;
+  if (sent) code.next = Date.now() + 60_000;
+};
+export async function enter(fresh, email, password, cv, portfolio = '') {
+  const form = fresh && api.formOf({ email, password, portfolio }, cv);
   const r = await (fresh
     ? api.ask('account', { method: 'POST', ...form, time: 60_000 })
     : api.ask('session', { method: 'POST', body: { email, password } }));
   if (!r?.ok) return why(r);
   file = null;
-  await refresh();
+  codeLeft(r.json?.sent ?? null);
+  // the answer already says that a code is needed, whether or not the next one arrives
+  if (r.json?.unproved) box.set({ ...NOBODY, proving: r.json.email });
+  else await refresh();
+  return '';
+}
+/** Another code by email. */
+export async function askCode() {
+  const no = why(await api.ask('code', { method: 'POST', body: {} }));
+  if (!no) codeLeft(true);
+  return no;
+}
+export async function prove(digits) {
+  const no = why(await api.ask('code', { method: 'PUT', body: { code: digits } }));
+  if (!no) await refresh();
+  return no;
+}
+export async function setPortfolio(portfolio) {
+  const r = await api.ask('account', { method: 'PATCH', body: { portfolio } });
+  if (!r?.ok) return why(r);
+  box.set({ portfolio: r.json.portfolio });
   return '';
 }
 export const newPassword = async (current, password) =>
@@ -120,9 +158,13 @@ export const change = (id, { status, followedUp, meetsAt }) =>
 export const drop = id => changed('DELETE', { slug: id });
 
 export const applied = slug => account.applications.find(a => a.slug === slug);
-/** Interviews to prepare for, companies to write to again, and a letter that nobody said was sent. */
+/** How many companies were applied to. */
+export const total = () => account.applications.filter(live).length;
+/** Interviews to prepare for, companies to write to again, and letters that nobody said were sent. */
+/** First letters that nobody said were sent, without those that were recorded some other way since. */
+export const unsaid = () => settings.pending.filter(p => !p.again && !applied(p.slug));
 export const urgent = () =>
   account.email
     ? account.applications.filter(a => ['Interview', 'Offer'].includes(a.status) || due(a, account.today)).length +
-      (settings.pending && !settings.pending.again ? 1 : 0)
+      unsaid().length
     : 0;

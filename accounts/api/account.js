@@ -1,3 +1,3 @@
 import { live } from '../lib/neon.js';
 
-export const { POST, DELETE } = live.account;
+export const { POST, PATCH, DELETE } = live.account;

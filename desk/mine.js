@@ -13,8 +13,9 @@ const done = async sent => {
   return !!r?.ok;
 };
 
-/** `email` is null when nobody is signed in, and undefined while the accounts do not answer. `cv` is the name of the visitor's file. */
-export const account = { email: undefined, cv: null };
+/** `email` is null when nobody is signed in, and undefined while the accounts do not answer. `cv` is the name of the visitor's file.
+    `proving` is an address that was signed up with and not yet shown to be theirs: until then nobody is signed in. */
+export const account = { email: undefined, cv: null, portfolio: '', proving: '' };
 
 /** The companies that were marked. They are kept here too, for someone without an account and for when the network is away. */
 const SAVED = 'wtw-pro-saved',
@@ -43,9 +44,11 @@ export const mark = slug => {
 export const read = async () => {
   const r = await ask('applications'),
     got = r?.ok ? await r.json().catch(() => null) : null;
-  account.email = got ? got.email : undefined;
+  account.proving = got?.unproved ? got.email : '';
+  account.email = got ? (got.unproved ? null : got.email) : undefined;
   account.cv = got?.cv ?? null;
-  if (!got?.email) return null;
+  account.portfolio = got?.portfolio ?? '';
+  if (!account.email) return null;
   setMarks({ ...marks, saved: together(got.saved ?? [], marks.waits) });
   tellMarks();
   return {
@@ -87,19 +90,40 @@ const bringOld = async () => {
 };
 /** Resolves to '' when it worked, or to the reason it did not. */
 const why = async r => (r?.ok ? '' : ((await r?.json().catch(() => null))?.error ?? 'down'));
-export const enter = async (fresh, email, password, cv) => {
+export const enter = async (fresh, email, password, cv, portfolio = '') => {
   let r;
   file = null;
   if (fresh) {
     const form = new FormData();
     form.set('email', email);
     form.set('password', password);
+    form.set('portfolio', portfolio);
     form.set('cv', cv, cv.name);
     r = await send('account', { method: 'POST', body: form }, 60000);
   } else r = await ask('session', 'POST', { email, password });
-  const no = await why(r);
-  if (!no) await bringOld();
-  return no;
+  if (!r?.ok) return why(r);
+  const { unproved, sent } = await r.json().catch(() => ({}));
+  account.proving = unproved ? email.toLowerCase() : '';
+  // the code is on its way only when the server says so
+  account.coded = sent;
+  if (!unproved) await bringOld();
+  return '';
+};
+/** Another code by email. */
+export const askCode = async () => why(await ask('code', 'POST', {}));
+/** The code, or Google's word for the address. */
+export const prove = async body => {
+  const no = await why(await ask('code', 'PUT', body));
+  if (no) return no;
+  account.proving = '';
+  await bringOld();
+  return '';
+};
+export const setPortfolio = async portfolio => {
+  const r = await ask('account', 'PATCH', { portfolio });
+  if (!r?.ok) return why(r);
+  account.portfolio = (await r.json()).portfolio;
+  return '';
 };
 /** A new password for someone who forgot it, with Google's word that the address is theirs. */
 export const reset = async (token, email, password) => {

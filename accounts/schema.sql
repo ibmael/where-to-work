@@ -56,3 +56,9 @@ create table if not exists saved (
   saved_at timestamptz not null default now(),
   primary key (user_id, slug)
 );
+
+-- The visitor's own work, written in their letters. Empty for someone who has none.
+alter table users add column if not exists portfolio text not null default '';
+
+-- Whether the address was shown to be theirs. Accounts from before codes were sent keep working.
+alter table users add column if not exists proved boolean not null default true;

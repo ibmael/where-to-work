@@ -44,7 +44,7 @@ export const test = base.extend({
   gmail: async ({}, use) => use({ letters: [], status: 200 }),
   site: async ({ page, context, gmail }, use, info) => {
     const problems = [];
-    page.on('pageerror', e => problems.push(String(e)));
+    page.on('pageerror', e => problems.push(e.stack ?? String(e)));
     page.on('console', m => /Content Security Policy/.test(m.text()) && problems.push(m.text()));
     await context.route(/^https:\/\//, route => route.fulfill({ status: 204, body: '' }));
     await context.route('https://tiles.openfreemap.org/styles/**', route => route.fulfill({ json: STYLE }));
@@ -90,14 +90,23 @@ export const test = base.extend({
         await site.find(name.en ?? name.ar);
         await panel.locator(`.row[data-c="${slug}"]`).click();
       },
-      async signUp() {
+      /** Fills the form in and sends it. The code step comes next. */
+      async join({ portfolio } = {}) {
         await panel.locator('.follow').click();
         const form = panel.locator('form.gate');
         await form.locator('[name=email]').fill(site.email);
         await form.locator('[name=password]').fill(site.password);
         await form.locator('input[type=file]').setInputFiles(cv());
         for (const box of await form.locator('.tick input:not([name=show])').all()) await box.check();
+        if (portfolio) {
+          await form.locator('[data-folio="1"]').click();
+          await form.locator('[name=portfolio]').fill(portfolio);
+        }
         await form.locator('.go').click();
+      },
+      async signUp(more) {
+        await site.join(more);
+        if (!process.env.NO_CODES) await panel.locator('form.gate .code').fill('123456');
         await expect(panel.locator('.who')).toContainText(site.email);
       },
       back: () => panel.locator('.back').click(),

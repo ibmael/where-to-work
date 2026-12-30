@@ -51,10 +51,14 @@ export const toggleSaved = slug => {
   box.set({ version: screen.version + 1 });
   tellSaved();
 };
-export const setPending = pending => {
-  keep({ pending });
-  box.set({ version: screen.version + 1 });
-};
+/** Letters that were opened in the mail app wait until the visitor says whether they left. Each company has its own. */
+const others = p => settings.pending.filter(x => x.slug !== p?.slug || x.again !== p?.again),
+  setPending = pending => {
+    keep({ pending });
+    box.set({ version: screen.version + 1 });
+  };
+export const wait = p => setPending([...others(p), p]);
+export const unwait = p => setPending(others(p));
 
 /** Which companies publish an email: the list from last time at once, and the new one when it comes. Null means we do not know. */
 export async function readMailed() {

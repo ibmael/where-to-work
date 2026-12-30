@@ -16,6 +16,8 @@ export const who = cvNote =>
       <div>${i('Mail')}<p><small>${T('بتقدّم بالإيميل ده')}</small><bdi dir="ltr">${esc(mine.account.email)}</bdi></p></div>
       <div>${i('Paperclip')}<p><small role="status">${esc(cvNote) || T('وبالـCV ده')}</small><a href="/api/cv" download><bdi>${esc(mine.account.cv)}</bdi></a></p>
       <label class="swap">${T('غيّره')}<input type="file" accept="application/pdf,.pdf" data-newcv aria-label="${T('غيّر الـCV')}"></label></div>
+      <div>${i('Globe')}<p><small>${T('البورتفوليو')}</small>${mine.account.portfolio ? `<a href="${esc(mine.account.portfolio)}" target="_blank" rel="noopener"><bdi dir="ltr">${esc(mine.account.portfolio.replace(/^https?:\/\/(www\.)?/, ''))}</bdi></a>` : `<bdi>${T('لسه ما ضفتوش')}</bdi>`}</p>
+      <button data-me="folio" aria-label="${mine.account.portfolio ? T('غيّر البورتفوليو') : T('ضيف البورتفوليو بتاعك')}">${mine.account.portfolio ? T('غيّره') : T('ضيفه')}</button></div>
       <button data-me="leave">${T('اخرج')}</button></div>`;
 export const erase = () =>
   `<div class="safe">
@@ -36,6 +38,7 @@ const extra = (
       ['Interview', T('مقابلة')],
       ['Offer', T('عرض')],
       ['Rejected', T('رفض')],
+      ...(!OWNER && isMail(a) ? [['Bounced', T('ما وصلتش')]] : []),
     ]
       .filter(([k]) => k !== a.status)
       .map(([k, t]) => `<button data-set="${k}">${t}</button>`)

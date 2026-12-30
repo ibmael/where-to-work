@@ -44,7 +44,13 @@ export function list(app) {
     `<button class="row" data-c="${c.slug}" aria-current="${c === state.company}"><i class="tile" style="--c:${c.look[0]}">${i(c.look[1] ?? 'Briefcase')}</i><span><b class="n">${esc(c.name)}</b><small>${esc(c.about)}</small></span><em>${state.me ? `<b>${formatDistance(metres(c.at, state.me.at), LANG)}</b>` : ''}${past(c) ? `<u class="ok">${past(c).status && past(c).status !== 'Sent' ? track.state[past(c).status] : T('اتبعت')}</u>` : track.open(c.slug).length ? `<u class="hr">${T('وظيفة مفتوحة')}</u>` : ''}${mailNote(c)}</em></button>`;
 
   const waiting = () => {
-    $('.n1', root).textContent = track.urgent();
+    // the number is how many companies were applied to; the dot says that something waits for an answer
+    const n = track.count() ?? 0,
+      waits = track.urgent();
+    $('.n1', root).hidden = !n;
+    $('.n1', root).innerHTML =
+      `${num(n)}<span class="sr"> ${T('تقديم')}${waits ? `، ${T('{0} محتاجينك', waits)}` : ''}</span>`;
+    $('.n1', root).classList.toggle('due', !!waits);
     onTab(track.urgent(), track.next());
   };
   /** Someone who is signed out is told, on the dashboard's own button, that an account comes first. */
@@ -65,7 +71,6 @@ export function list(app) {
     $('.found', root).textContent = `${T('{0} شركة', num(l.length))}`;
     $('.mine', root).textContent = track.count() ?? Object.keys(sent.all).length;
     waiting();
-    $('.n1', root).hidden = !track.urgent();
     rowsEl.innerHTML =
       l.slice(0, state.limit).map(row).join('') ||
       `<p class="none">${state.mode === 'saved' ? T('لسه ما حفظتش شركات') : state.mode === 'sent' && !state.query && !state.sector && !also.size ? (OWNER ? T('لسه ما بعتّش لحد') : mine.account.email ? T('لسه ما قدّمتش على شركة. افتح شركة وابعت رسالتك.') : T('ادخل حسابك من الداشبورد عشان تشوف الشركات اللي قدّمت عليها.')) : T('مفيش شركات بالاختيارات دي')}</p>`;

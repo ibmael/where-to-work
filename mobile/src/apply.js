@@ -5,10 +5,9 @@ import { recordIn } from '../../desk/application-record.js';
 import { account, applied, record, refresh, useAccount } from './account';
 import { doorsOf } from './doors';
 import { askToRing } from './bell';
-import { draftOf, keepDraft, notSent, openMail, prepare, sent } from './letters';
+import { draftOf, keepDraft, notSent, openMail, prepare, sent, waitingFor } from './letters';
 import { Rise, still, to as move } from './motion';
 import { cheer, goTo, signInFor } from './screen';
-import { settings } from './settings';
 import { done, refuse } from './touch';
 import { useTrip } from './trip';
 import { Button, C, Field, Icon, Say, Switch } from './ui';
@@ -252,7 +251,7 @@ function Asked({ company, pending }) {
           if (ok) askToRing(T);
         }}
       />
-      <Button icon="Undo2" label={T('لسه، ارجع للرسالة')} onPress={notSent} />
+      <Button icon="Undo2" label={T('لسه، ارجع للرسالة')} onPress={() => notSent(pending)} />
       {failed && <Say color={C.bad}>{T('ما اتسجّلش، الحسابات مش بترد. جرّب تاني.')}</Say>}
     </Note>
   );
@@ -260,13 +259,12 @@ function Asked({ company, pending }) {
 
 function Steps({ company }) {
   const { T } = useTrip(),
-    { email, known, cv, today } = useAccount(),
+    { email, known, cv, today, portfolio } = useAccount(),
     was = applied(company.slug),
-    { pending } = settings,
+    pending = waitingFor(company.slug),
     [ready, setReady] = useState(null),
     [turn, setTurn] = useState(0),
-    waiting = pending?.slug === company.slug && !pending.again,
-    writes = !!email && !!cv && !was && !waiting;
+    writes = !!email && !!cv && !was && !pending;
   useEffect(() => {
     if (!writes) return;
     let gone = false;
@@ -317,7 +315,7 @@ function Steps({ company }) {
         <Button kind="main" icon="Paperclip" label={T('ارفع الـCV بتاعك')} onPress={() => signInFor(company.slug)} />
       </Note>
     );
-  if (waiting) return <Asked company={company} pending={pending} />;
+  if (pending) return <Asked company={company} pending={pending} />;
   if (!ready) return <Writing />;
   if (ready.why)
     return (
@@ -325,7 +323,7 @@ function Steps({ company }) {
         <Button icon="RefreshCw" label={T('جرّب تاني')} onPress={again} />
       </Note>
     );
-  return <Letter company={company} ready={ready} again={again} />;
+  return <Letter key={portfolio} company={company} ready={ready} again={again} />;
 }
 
 export const Apply = ({ company }) => (

@@ -4,7 +4,7 @@ import { AppState, BackHandler, Linking, StyleSheet, View } from 'react-native';
 import app from '../app.json';
 import { account, erase, leave, refresh, useAccount } from './account';
 import { letRing, rings } from './bell';
-import { Forgot, Gate, NewCv, NewPassword } from './gate';
+import { Forgot, Gate, NewCv, NewPassword, Portfolio, Prove } from './gate';
 import { Rise } from './motion';
 import { SITE } from './site';
 import { refuse } from './touch';
@@ -29,7 +29,7 @@ const Row = ({ icon, name, words, onPress, color = C.ink, ...rest }) => (
 
 export function Me() {
   const { T, lang } = useTrip(),
-    { email, known, cv } = useAccount(),
+    { email, known, cv, portfolio, proving } = useAccount(),
     [step, setStep] = useState(''),
     [forgot, setForgot] = useState(''),
     [sure, setSure] = useState(false),
@@ -59,6 +59,7 @@ export function Me() {
   };
   if (step === 'forgot') return <Forgot email={forgot} onDone={() => setStep('')} />;
   if (step === 'pass') return <NewPassword onDone={() => setStep('')} onForgot={ask} />;
+  if (step === 'folio') return <Portfolio onDone={() => setStep('')} />;
   if (step === 'cv') return <NewCv onDone={() => setStep('')} />;
 
   const tongue = (
@@ -75,7 +76,7 @@ export function Me() {
   if (email === null)
     return (
       <View style={styles.stack}>
-        <Gate onForgot={ask} />
+        {proving ? <Prove key={proving} email={proving} /> : <Gate onForgot={ask} />}
         {tongue}
       </View>
     );
@@ -110,6 +111,13 @@ export function Me() {
         {!!cv && (
           <Row icon="Paperclip" name={cv} words={T('وبالـCV ده. اضغط عشان تغيّره')} onPress={() => setStep('cv')} />
         )}
+        <Row
+          testID="folio-row"
+          icon="Globe"
+          name={portfolio ? portfolio.replace(/^https?:\/\/(www\.)?/, '') : T('ضيف البورتفوليو بتاعك')}
+          words={portfolio ? T('البورتفوليو. اضغط عشان تغيّره') : T('هيتضاف في رسايلك للشركات.')}
+          onPress={() => setStep('folio')}
+        />
       </View>
       {!cv && <NewCv />}
       {tongue}

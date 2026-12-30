@@ -31,6 +31,7 @@ dashboard instead: they sign up with the email they apply with and their CV (PDF
 | Tower facades and colours | Written for this project | Approximate. The data has no facades |
 | Aerial photos | Esri World Imagery | Real |
 | Metro and bus stops and lines | Open data of the Royal Commission for Riyadh City (2024 for buses) | Real. Minutes are estimates |
+| Websites and LinkedIn pages | Overture Maps, and links on the companies' own sites | 637 companies have a site, 302 a LinkedIn page. Sites that no longer exist were removed in December 2026 |
 | Careers pages | Collected from the companies' own sites | 221 companies have one |
 | Walk around the company | Outlines: Overture Maps (OpenStreetMap and Microsoft, ODbL). Streets: OpenFreeMap. Ground height: AWS Terrain Tiles. Drawn with three-map-terrain | Places, outlines, streets and roof photos are real. Walls are drawn, and most heights are estimated from the size of the building |
 | "360° photo" | Link to Google Maps, no key | Real, but the nearest photo can be indoors or next door, and many side streets have none |

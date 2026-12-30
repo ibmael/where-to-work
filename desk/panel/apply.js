@@ -29,6 +29,7 @@ export function apply(app) {
     }`;
   /** The application, written from the visitor's CV. What they change stays while the page is open. */
   let known = null;
+  const keyOf = (slug, lang) => `${slug} ${lang} ${mine.account.cv} ${mine.account.portfolio}`;
 
   const drafts = new Map(),
     boxes = new Map(),
@@ -59,7 +60,7 @@ export function apply(app) {
       const b = await gmail.returned();
       if (!b || b.email !== mine.account.email || !b.letter) return;
       const { slug, lang, subject, body } = b.letter;
-      drafts.set(`${slug} ${lang} ${mine.account.cv}`, { subject, body });
+      drafts.set(keyOf(slug, lang), { subject, body });
       waitingLetter = { slug, lang };
       b.why ? trouble.set(slug, b.why) : allowed.add(slug);
     },
@@ -89,8 +90,10 @@ export function apply(app) {
       return;
     }
     lang ??= f.arabic ? 'ar' : 'en';
-    const key = `${c.slug} ${lang} ${mine.account.cv}`,
-      d = drafts.get(key) ?? application(f, lang === 'ar' ? c.ar : c.en, lang, mine.account.email);
+    const key = keyOf(c.slug, lang),
+      d =
+        drafts.get(key) ??
+        application(f, lang === 'ar' ? c.ar : c.en, lang, mine.account.email, mine.account.portfolio);
     box.innerHTML = `<form dir="${lang === 'ar' ? 'rtl' : 'ltr'}">
       <p class="say">${f.readable && (f.summary || f.skills.length > 1 || f.title) ? T('مكتوبة من كلام الـCV بتاعك. راجعها وعدّلها قبل ما تبعت.') : T('ماقدرناش نقرا كلام كفاية من الـCV، فكمّل الرسالة بنفسك.')}</p>
       <div class="langs">
@@ -210,7 +213,8 @@ export function apply(app) {
     sound.play('delivered');
     cheer(c);
     b.textContent = T('اتبعتت');
-    if (mine.account.email !== mail.from) return;
+    // someone else signed in meanwhile; a moment without an answer from the accounts is not that
+    if (mine.account.email && mine.account.email !== mail.from) return;
     const kept = await mine.add(c.name, c.slug, 'Email', mail);
     if (!kept) {
       flying.delete(c.slug);

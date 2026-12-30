@@ -34,3 +34,20 @@ test('says why a letter did not leave, keeps it, and records nothing', async ({ 
   await site.panel.locator('[data-mode=sent]').click();
   await expect(site.panel.locator('.row')).toHaveCount(0);
 });
+
+test('counts every application on the button of the dashboard, and marks a letter that came back', async ({ site }) => {
+  const count = site.panel.locator('.n1');
+  await letter(site);
+  await site.panel.locator('.words [data-write=send]').click();
+  await expect(site.panel.locator('.mark [data-mark=show]')).toBeVisible();
+  await site.back();
+  await expect(count).toContainText('1');
+  await expect(count).not.toHaveClass(/due/);
+  await site.panel.locator('.follow').click();
+  await site.panel.locator('[data-tab=all]').click();
+  await site.panel.locator('.tl').click();
+  await site.panel.locator('[data-set=Bounced]').click();
+  await expect(site.panel.locator('.tls .st')).toHaveClass(/Bounced/);
+  await site.back();
+  await expect(count).toContainText('1');
+});

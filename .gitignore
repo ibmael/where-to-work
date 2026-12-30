@@ -14,6 +14,7 @@ web/public/env.js
 # yours alone: your letter, the mailboxes you collected, and your sound clips
 desk/letter.js
 desk/contacts.json
+desk/returned.json
 desk/sounds/*/
 # built by scripts/make-public.mjs
 site/

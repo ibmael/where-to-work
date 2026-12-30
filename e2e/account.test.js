@@ -45,3 +45,64 @@ test('says honestly that a password can only be recovered with Google', async ({
   await form.locator('.go').click();
   await expect(form.locator('.say')).toContainText('not on Google');
 });
+
+test('opens an account only with the code that was emailed, and lets a wrong address be corrected', async ({
+  site,
+  page,
+}) => {
+  test.skip(!!process.env.NO_CODES, 'nobody is asked for a code');
+  const right = site.email,
+    form = site.panel.locator('form.gate');
+  await site.open();
+  site.email = `typo.${right}`;
+  await site.join();
+  await expect(form.locator('.why')).toContainText(site.email);
+  await expect(form.locator('[data-do=again]')).toBeDisabled();
+  await form.locator('.code').fill('111111');
+  await expect(form.locator('.say')).toContainText('wrong or has expired');
+  await page.reload();
+  await page.locator('.splash .enter').click();
+  await site.panel.locator('.follow').click();
+  await expect(form.locator('h1')).toHaveText('Confirm your email');
+  await form.locator('[data-do=again]').click();
+  await expect(form.locator('.why')).toContainText('new code');
+  await form.locator('[data-do=other]').click();
+  await expect(form.locator('[name=email]')).toHaveValue(site.email);
+  site.email = right;
+  await site.back();
+  await site.signUp();
+});
+
+test('puts the portfolio in the letters, and changes or removes it later', async ({ site }) => {
+  const words = site.panel.locator('.words textarea'),
+    form = site.panel.locator('form.gate'),
+    write = async () => {
+      await site.back();
+      await site.company(WITH);
+      await site.panel.locator('[data-tab=cv]').click();
+      await expect(words).toHaveValue(/Angular/);
+    },
+    settings = async () => {
+      await site.back();
+      await site.panel.locator('.follow').click();
+      await site.panel.locator('[data-me=folio]').click();
+    };
+  await site.open();
+  await site.signUp({ portfolio: 'tester.dev/work' });
+  await write();
+  await expect(words).toHaveValue(/You can see my work here: https:\/\/tester\.dev\/work/);
+  await settings();
+  await form.locator('[name=portfolio]').fill('not a page');
+  await form.locator('.go').click();
+  await expect(form.locator('.say')).toContainText('not right');
+  await form.locator('[name=portfolio]').fill('github.com/tester');
+  await form.locator('.go').click();
+  await expect(site.panel.locator('.who')).toContainText('github.com/tester');
+  await write();
+  await expect(words).toHaveValue(/github\.com\/tester/);
+  await settings();
+  await form.locator('[data-do=drop]').click();
+  await expect(site.panel.locator('.who')).toContainText('Not added yet');
+  await write();
+  await expect(words).not.toHaveValue(/my work here/);
+});

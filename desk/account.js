@@ -4,12 +4,14 @@ import * as mine from './mine.js';
 import { holds } from './cv-letter.js';
 import { linesOf } from './cv-text.js';
 import { notGoogle, reasonsIn } from './account-words.js';
-import { leaveToProve, proved } from './send.js';
+import { direct, leaveToProve, proved } from './send.js';
 import { $, esc, i } from './dom.js';
 import { sound } from './sound.js';
 
 const { play } = sound;
 
+/** What a page of someone's work looks like. The server looks closer. */
+const PAGE = /^(https?:\/\/)?[^\s/@:]+\.[^\s/@.:]{2,}([/?#]\S*)?$/i;
 export const WHY = reasonsIn(T);
 const DOWN = WHY.down;
 
@@ -21,9 +23,14 @@ export const gate = ({ entered, reason }) => {
   let fresh = true,
     email = '',
     cv = null,
-    sure = '';
-  /** '' is signing up or in; otherwise 'forgot', 'new' after Google confirmed the address, or 'change' for someone who is signed in. */
-  const proof = proved();
+    sure = '',
+    /** The visitor's own page: null while they have not said whether they have one. */
+    folio = null;
+  /** '' is signing up or in; otherwise 'forgot', 'new' after Google confirmed the address; 'change' and 'folio' are for someone who is signed in. */
+  let proof = proved(),
+    /** What Google said about a new address, until it is used. */
+    word = proof?.why === 'verify' ? proof : null;
+  if (word) proof = null;
   let step = proof?.token ? 'new' : proof || forgotten ? 'forgot' : '';
   if (proof) email = proof.email;
   const size = f =>
@@ -186,8 +193,160 @@ export const gate = ({ entered, reason }) => {
       $('h1', form).focus();
     };
   };
+  /** When another code may be asked for. */
+  let next = 0,
+    clock;
+  /** A new account waits here until its address is shown to belong to whoever opened it. */
+  const confirm = (el, told = '') => {
+    const to = mine.account.proving,
+      sent = mine.account.coded;
+    if (sent) next = Date.now() + 60e3;
+    mine.account.coded = undefined;
+    el.innerHTML = `<form class="gate" novalidate>
+      <h1>${T('أكّد إيميلك')}</h1>
+      <p class="why">${sent === undefined ? T('الحساب {0} مستني الكود اللي وصله بالإيميل.', `<b><bdi dir="ltr">${esc(to)}</bdi></b>`) : sent ? T('بعتنا كود من 6 أرقام لـ {0}. هيوصل خلال دقيقة.', `<b><bdi dir="ltr">${esc(to)}</bdi></b>`) : T('الحساب {0} اتعمل، بس الكود ما اتبعتش.', `<b><bdi dir="ltr">${esc(to)}</bdi></b>`)}</p>
+      <label>${T('الكود')}<input class="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" required aria-describedby="gate-say"><small>${T('مش لاقيه؟ بص في Spam.')}</small></label>
+      <p class="say" id="gate-say" role="alert">${told}</p>
+      <button class="go">${T('أكّد')}</button>
+      <button type="button" class="plain" data-do="again"></button>${direct(to) ? `<button type="button" class="plain" data-do="google">${T('أكّد بحساب Google بدل الكود')}</button>` : ''}
+      <button type="button" class="plain" data-do="other">${T('الإيميل غلط؟ غيّره')}</button>
+      <button type="button" class="plain" data-me="leave">${T('اخرج')}</button></form>`;
+    const form = $('form', el),
+      say = teller(form),
+      go = $('.go', form),
+      again = $('[data-do=again]', form);
+    const tick = () => {
+      if (!form.isConnected) return clearInterval(clock);
+      const s = Math.ceil((next - Date.now()) / 1000);
+      again.disabled = s > 0;
+      again.textContent = s > 0 ? T('كود تاني بعد {0} ثانية', s) : T('ابعت كود تاني');
+      if (s <= 0) clearInterval(clock);
+    };
+    const wait = () => {
+      clearInterval(clock);
+      clock = setInterval(tick, 1000);
+      tick();
+    };
+    wait();
+    let busy = false;
+    const check = async body => {
+      if (busy) return;
+      busy = go.disabled = true;
+      go.textContent = T('لحظة…');
+      say('');
+      const no = await mine.prove(body);
+      busy = go.disabled = false;
+      if (!no) {
+        play('sent');
+        email = '';
+        cv = folio = null;
+        return entered();
+      }
+      go.textContent = T('أكّد');
+      play('no');
+      say(WHY[no] ?? DOWN, form.code);
+      form.code.select();
+    };
+    form.code.oninput = () => {
+      // digits from an Arabic keyboard are the same code
+      form.code.value = form.code.value.replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/\D/g, '');
+      if (form.code.value.length === 6) check({ code: form.code.value });
+    };
+    form.onsubmit = e => {
+      e.preventDefault();
+      form.code.value.length === 6 ? check({ code: form.code.value }) : say(T('الكود 6 أرقام'), form.code);
+    };
+    form.onclick = async e => {
+      const b = e.target.closest('[data-do]');
+      if (!b || busy) return;
+      const how = b.dataset.do;
+      if (how === 'google') {
+        b.disabled = true;
+        b.textContent = T('بنفتح Google…');
+        return leaveToProve(to, 'verify');
+      }
+      b.disabled = true;
+      if (how === 'again') {
+        b.textContent = T('بنبعت…');
+        const no = await mine.askCode();
+        play(no ? 'no' : 'sent');
+        if (!no) next = Date.now() + 60e3;
+        wait();
+        say(no ? (WHY[no] ?? DOWN) : '');
+        if (!no) {
+          $('.why', form).innerHTML = T(
+            'بعتنا كود جديد لـ {0}. الكود اللي قبله ما بقاش شغّال.',
+            `<b><bdi dir="ltr">${esc(to)}</bdi></b>`,
+          );
+          form.code.value = '';
+          form.code.focus();
+        }
+        return;
+      }
+      // the address was wrong, so the account of it goes, and the form comes back as it was filled in
+      if (!(await mine.erase())) {
+        b.disabled = false;
+        play('no');
+        return say(DOWN);
+      }
+      mine.account.proving = '';
+      fresh = true;
+      email = to;
+      play('back');
+      draw(el);
+      $('[name=email]', el).select();
+    };
+    if (word) {
+      const { token, email: whose } = word;
+      word = null;
+      if (token && whose === to) return void check({ token });
+      play('no');
+      say(WHY.unproven);
+    }
+  };
+  /** The visitor's own page, which their letters lead to. */
+  const page = el => {
+    const has = mine.account.portfolio;
+    el.innerHTML = `<form class="gate" novalidate>
+      <h1>${has ? T('البورتفوليو بتاعك') : T('ضيف البورتفوليو بتاعك')}</h1>
+      <p class="why">${T('اللينك ده بيتضاف في كل رسالة جديدة تبعتها لشركة.')}</p>
+      <label>${T('لينك البورتفوليو')}<input name="portfolio" type="text" inputmode="url" maxlength="200" dir="ltr" autocomplete="url" autocapitalize="none" spellcheck="false" placeholder="github.com/name" aria-describedby="gate-say" value="${esc(has)}"></label>
+      <p class="say" id="gate-say" role="alert"></p>
+      <button class="go">${T('احفظ')}</button>${has ? `<button type="button" class="plain" data-do="drop">${T('شيل البورتفوليو')}</button>` : ''}
+      <button type="button" class="plain" data-do="back">${T('رجوع')}</button></form>`;
+    const form = $('form', el),
+      say = teller(form);
+    const save = async (b, value) => {
+      const label = b.textContent;
+      b.disabled = true;
+      b.textContent = T('لحظة…');
+      const no = await mine.setPortfolio(value);
+      if (!no) {
+        play(value ? 'sent' : 'unsave');
+        step = '';
+        return entered();
+      }
+      b.disabled = false;
+      b.textContent = label;
+      play('no');
+      say(WHY[no] ?? DOWN, form.portfolio);
+    };
+    form.onsubmit = e => {
+      e.preventDefault();
+      const value = form.portfolio.value.trim();
+      if (!PAGE.test(value)) return say(WHY['bad-page'], form.portfolio);
+      save($('.go', form), value);
+    };
+    form.onclick = e => {
+      const b = e.target.closest('[data-do]');
+      if (b) b.dataset.do === 'back' ? leave(el) : save(b, '');
+    };
+  };
   const draw = el => {
+    if (step === 'folio') return page(el);
     if (step) return pass(el);
+    if (mine.account.proving) return confirm(el);
+    word = null;
     const why = reason();
     el.innerHTML = `<form class="gate" novalidate>
       <h1>${fresh ? T('اعمل حسابك') : T('تسجيل الدخول')}</h1>${why ? `<p class="why">${T('عشان تقدّم على {0}', `<b><bdi>${esc(why)}</bdi></b>`)}</p>` : ''}
@@ -196,7 +355,15 @@ export const gate = ({ entered, reason }) => {
         <button type="button" data-fresh="" aria-pressed="${!fresh}">${T('عندي حساب')}</button></div>
       <div class="notice" id="gate-notice">${i('Mail')}<p><b>${fresh ? T('استخدم الإيميل اللي بتقدّم بيه على الشغل') : T('ادخل بالإيميل اللي بتقدّم بيه على الشغل')}</b>${T('لازم يكون نفس الإيميل المكتوب في الـCV، لأن الشركات هترد عليه، وهو اللي هيظهر في الداشبورد.')}</p></div>
       <label>${T('إيميل التقديم')}<input name="email" type="email" required maxlength="254" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="name@example.com" aria-describedby="gate-notice gate-say" value="${esc(email)}"></label>
-      ${fresh ? field() : ''}
+      ${
+        fresh
+          ? `${field()}<div class="ask" role="group" aria-labelledby="gate-folio"><p id="gate-folio">${T('عندك بورتفوليو؟')} <small>${T('اختياري')}</small></p>
+      <div class="langs"><button type="button" data-folio="1" aria-pressed="${folio !== null}">${T('أيوه')}</button>
+        <button type="button" data-folio="" aria-pressed="${folio === null}">${T('لسه')}</button></div>
+      <label ${folio === null ? 'hidden' : ''}>${T('لينك البورتفوليو')}<input name="portfolio" type="text" inputmode="url" maxlength="200" dir="ltr" autocomplete="url" autocapitalize="none" spellcheck="false" placeholder="github.com/name" aria-describedby="gate-say" value="${esc(folio ?? '')}"><small>${T('هيتضاف في رسايلك للشركات.')}</small></label>
+      <p class="later" ${folio === null ? '' : 'hidden'}>${T('مش مشكلة. تقدر تضيفه بعدين من الداشبورد.')}</p></div>`
+          : ''
+      }
       <label>${T('كلمة السر')}<input name="password" type="password" required minlength="6" maxlength="200" dir="ltr" autocomplete="${fresh ? 'new-password' : 'current-password'}" aria-describedby="gate-say">${fresh ? `<small>${T('أي 6 حروف أو أرقام تفتكرهم')}</small>` : ''}</label>
       <label class="tick"><input type="checkbox" name="show">${T('ورّيني كلمة السر')}</label>
       ${
@@ -219,8 +386,20 @@ export const gate = ({ entered, reason }) => {
         pass(el);
         return $('[name=email]', el).focus();
       }
+      const own = e.target.closest('[data-folio]');
+      if (own) {
+        const yes = !!own.dataset.folio;
+        folio = yes ? form.portfolio.value : null;
+        form.querySelectorAll('[data-folio]').forEach(x => x.setAttribute('aria-pressed', x === own));
+        form.portfolio.closest('label').hidden = !yes;
+        $('.later', form).hidden = yes;
+        play('tab');
+        if (yes) form.portfolio.focus();
+        return;
+      }
       const b = e.target.closest('[data-fresh]');
       if (!b) return;
+      if (fresh && folio !== null) folio = form.portfolio.value;
       fresh = !!b.dataset.fresh;
       email = form.email.value;
       play('tab');
@@ -233,6 +412,10 @@ export const gate = ({ entered, reason }) => {
       email = form.email.value.trim();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return say(WHY['bad-email'], form.email);
       if (fresh && !cv) return say(WHY['no-cv'], form.cv);
+      if (fresh && folio !== null) {
+        folio = form.portfolio.value.trim();
+        if (folio && !PAGE.test(folio)) return say(WHY['bad-page'], form.portfolio);
+      }
       if (form.password.value.length < 6) return say(WHY['bad-password'], form.password);
       if (fresh && !form.same.checked) return say(T('أكّد الأول إن ده الإيميل المكتوب في الـCV'), form.same);
       const go = $('.go', form);
@@ -251,11 +434,16 @@ export const gate = ({ entered, reason }) => {
         }
       }
       go.textContent = fresh ? T('بنرفع الـCV…') : T('لحظة…');
-      const why = await mine.enter(fresh, email, form.password.value, cv);
+      const why = await mine.enter(fresh, email, form.password.value, cv, folio ?? '');
+      if (!why && mine.account.proving) {
+        play('tab');
+        confirm(el);
+        return $('.code', el).focus();
+      }
       if (!why) {
         play('sent');
         email = '';
-        cv = null;
+        cv = folio = null;
         return entered();
       }
       go.disabled = false;
@@ -271,6 +459,7 @@ export const gate = ({ entered, reason }) => {
           'no-cv': form.cv,
           'not-pdf': form.cv,
           'big-cv': form.cv,
+          'bad-page': form.portfolio,
         }[why],
       );
     };
@@ -280,6 +469,9 @@ export const gate = ({ entered, reason }) => {
     missing,
     get busy() {
       return !!step;
+    },
+    folio: () => {
+      step = 'folio';
     },
     change: () => {
       step = 'change';

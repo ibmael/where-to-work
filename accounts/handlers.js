@@ -8,7 +8,7 @@ const COOKIE = '__Host-wtw',
   MAX_BODY = 400_000,
   MAX_CV = 3 * 1024 * 1024;
 const SOURCES = ['Company site', 'Email', 'LinkedIn jobs'];
-const STATUSES = ['Applied', 'Replied', 'Interview', 'Offer', 'Rejected'];
+const STATUSES = ['Applied', 'Replied', 'Interview', 'Offer', 'Rejected', 'Bounced'];
 const TODAY = "(now() at time zone 'Asia/Riyadh')::date";
 
 class Refused extends Error {
@@ -48,6 +48,19 @@ const slugs = list => {
   if (!Array.isArray(list) || list.length > MAX_SAVED || !list.every(s => text(s, 200)))
     throw new Refused(400, 'bad-request');
   return [...new Set(list)];
+};
+/** The address of a page, with https when it was left out. '' means there is none. */
+const page = value => {
+  if (value === undefined || value === null || value === '') return '';
+  const said = text(value, 300);
+  try {
+    const { protocol, hostname, username, href } = new URL(/^[a-z]+:/i.test(said) ? said : `https://${said}`);
+    if (/^https?:$/.test(protocol) && /^[^.\s]+(\.[^.\s]+)+$/.test(hostname) && !username && href.length <= 300)
+      return href.replace(/^(https?:\/\/[^/]+)\/$/, '$1');
+  } catch {
+    /* refused below */
+  }
+  throw new Refused(400, 'bad-page');
 };
 const day = value => (/^\d{4}-\d{2}-\d{2}$/.test(value ?? '') && !Number.isNaN(Date.parse(value)) ? value : null);
 
@@ -106,8 +119,9 @@ function application(a) {
 }
 
 /** `query(sql, values)` resolves to rows; the same handlers run on Neon and on the local test database.
-    `mailboxes` maps a company to the address it published for applicants. `prove` turns a sign-in from Google into the address it belongs to, or null. */
-export function handlers(query, mailboxes = {}, prove = async () => null) {
+    `mailboxes` maps a company to the address it published for applicants. `prove` turns a sign-in from Google into the address it belongs to, or null.
+    `codes` sends a code to an address and checks it; without it, an address is taken as it was written. `dead` holds the addresses that returned letters. */
+export function handlers(query, mailboxes = {}, prove = async () => null, { codes = null, dead = [] } = {}) {
   /** Counts a try and refuses it when there were too many in the last quarter of an hour. */
   const limit = async (key, most) => {
     const [{ count }] = await query(
@@ -118,6 +132,7 @@ export function handlers(query, mailboxes = {}, prove = async () => null) {
     );
     if (count > most) throw new Refused(429, 'too-many');
   };
+  const gone = new Set(dead.map(e => e.toLowerCase()));
   const place = request => request.headers.get('x-real-ip') ?? 'local';
 
   const open = async id => {
@@ -133,16 +148,23 @@ export function handlers(query, mailboxes = {}, prove = async () => null) {
     return token
       ? (
           await query(
-            'select u.id, u.email from sessions s join users u on u.id = s.user_id where s.token_hash = $1 and s.expires_at > now()',
+            'select u.id, u.email, u.portfolio, u.proved from sessions s join users u on u.id = s.user_id where s.token_hash = $1 and s.expires_at > now()',
             [digest(token)],
           )
         )[0]
       : undefined;
   };
-  const need = async request => {
+  /** Until the address is shown to be theirs, a visitor may only prove it, leave, or delete the account. */
+  const need = async (request, unproved) => {
     const user = await find(request);
     if (!user) throw new Refused(401, 'signed-out');
+    if (!user.proved && !unproved) throw new Refused(403, 'unproved');
     return user;
+  };
+  const sendCode = async (email, ip) => {
+    await limit(`code:${ip}`, 20);
+    await limit(`code:${email}`, 5);
+    return codes ? codes.send(email) : false;
   };
 
   const routes = {
@@ -154,11 +176,11 @@ export function handlers(query, mailboxes = {}, prove = async () => null) {
         await limit(`login:${ip}`, 40);
         await limit(mine, 10);
         await limit(`login:${email}`, 60);
-        const [user] = await query('select id, email, password from users where email = $1', [email]);
+        const [user] = await query('select id, email, password, proved from users where email = $1', [email]);
         if (!(await checkPassword(password, user?.password))) throw new Refused(401, 'wrong');
         await query("delete from attempts where key = $1 or since < now() - interval '1 day'", [digest(mine)]);
         await query('delete from sessions where expires_at < now()', []);
-        return reply(200, { email: user.email }, await open(user.id));
+        return reply(200, { email: user.email, unproved: !user.proved }, await open(user.id));
       },
       async DELETE(request) {
         const token = tokenOf(request);
@@ -175,19 +197,58 @@ export function handlers(query, mailboxes = {}, prove = async () => null) {
           sent = form.get('cv');
         const { email, password } = credentials({ email: form.get('email'), password: form.get('password') });
         if (!sent || typeof sent === 'string') throw new Refused(400, 'no-cv');
-        const file = cv(Buffer.from(await sent.arrayBuffer()), sent.name);
-        await limit(`signup:${place(request)}`, 10);
+        const file = cv(Buffer.from(await sent.arrayBuffer()), sent.name),
+          portfolio = page(form.get('portfolio')),
+          ip = place(request);
+        await limit(`signup:${ip}`, 10);
+        const secret = await hashPassword(password);
+        // nobody showed that the address was theirs, so it is still free
+        if (codes) await query('delete from users where email = $1 and not proved', [email]);
         const [user] = await query(
-          `with u as (insert into users (email, password) values ($1, $2) on conflict (email) do nothing returning id, email),
+          `with u as (insert into users (email, password, portfolio, proved) values ($1, $2, $5, $6) on conflict (email) do nothing returning id, email),
           c as (insert into cvs (user_id, name, data) select id, $3, decode($4, 'base64') from u) select id, email from u`,
-          [email, await hashPassword(password), file.name, file.data],
+          [email, secret, file.name, file.data, portfolio, !codes],
         );
         if (!user) throw new Refused(409, 'taken');
-        return reply(201, { email: user.email }, await open(user.id));
+        // a code that did not leave can be asked for again
+        const left = codes ? await sendCode(email, ip).catch(() => false) : undefined;
+        return reply(201, { email: user.email, unproved: !!codes, sent: left }, await open(user.id));
+      },
+      async PATCH(request) {
+        const user = await need(request),
+          portfolio = page((await bodyOf(request)).portfolio);
+        await query('update users set portfolio = $2 where id = $1', [user.id, portfolio]);
+        return reply(200, { portfolio });
       },
       async DELETE(request) {
-        await query('delete from users where id = $1', [(await need(request)).id]);
+        await query('delete from users where id = $1', [(await need(request, true)).id]);
         return reply(204, undefined, cookie('', 0));
+      },
+    },
+    code: {
+      /** Sends another one. */
+      async POST(request) {
+        const user = await need(request, true);
+        if (user.proved) return reply(204);
+        if (!(await sendCode(user.email, place(request)))) throw new Refused(503, 'no-code');
+        return reply(204);
+      },
+      /** The code from the email, or Google's word for the address. */
+      async PUT(request) {
+        const user = await need(request, true),
+          { code, token } = await bodyOf(request);
+        if (user.proved) return reply(204);
+        await limit(`prove:${user.id}`, 10);
+        if (token) {
+          const proved = await prove(token);
+          if (!proved || mailboxOf(proved) !== mailboxOf(user.email)) throw new Refused(403, 'unproven');
+        } else {
+          const right = codes ? await codes.check(user.email, String(code ?? '').trim()) : null;
+          if (right === null) throw new Refused(503, 'down');
+          if (!right) throw new Refused(403, 'wrong-code');
+        }
+        await query('update users set proved = true where id = $1', [user.id]);
+        return reply(204);
       },
     },
     password: {
@@ -200,7 +261,7 @@ export function handlers(query, mailboxes = {}, prove = async () => null) {
         const proved = await prove(body.token);
         if (!proved || mailboxOf(proved) !== mailboxOf(email)) throw new Refused(403, 'unproven');
         const [user] = await query(
-          `with u as (update users set password = $2 where email = $1 returning id, email), s as (delete from sessions where user_id in (select id from u)) select id, email from u`,
+          `with u as (update users set password = $2, proved = true where email = $1 returning id, email), s as (delete from sessions where user_id in (select id from u)) select id, email from u`,
           [email, await hashPassword(password)],
         );
         if (!user) throw new Refused(404, 'no-account');
@@ -290,6 +351,7 @@ export function handlers(query, mailboxes = {}, prove = async () => null) {
       async GET(request) {
         const user = await find(request);
         if (!user) return reply(200, { email: null });
+        if (!user.proved) return reply(200, { email: user.email, unproved: true, applications: [], saved: [] });
         const applications = await query(
           `select slug as id, coalesce(nullif(place, ''), case when slug not like '~%' then slug end) as slug, company, source, status, email, subject, reply, next_step as "nextStep", to_char(sent_on, 'YYYY-MM-DD') as "sentOn",
           coalesce(to_char(replied_on, 'YYYY-MM-DD'), '') as "repliedOn", coalesce(to_char(follow_up_on, 'YYYY-MM-DD'), '') as "followUpOn",
@@ -297,12 +359,23 @@ export function handlers(query, mailboxes = {}, prove = async () => null) {
           from applications where user_id = $1 order by sent_on, slug`,
           [user.id],
         );
+        // a letter that came back is not waiting for an answer
+        for (const a of applications)
+          if (['Applied', 'Sent'].includes(a.status) && gone.has(a.email.toLowerCase()))
+            Object.assign(a, { status: 'Bounced', followUpOn: '' });
         const [{ today, cv: name }] = await query(
           `select to_char(${TODAY}, 'YYYY-MM-DD') as today, (select name from cvs where user_id = $1) as cv`,
           [user.id],
         );
         const saved = await query('select slug from saved where user_id = $1 order by saved_at desc, slug', [user.id]);
-        return reply(200, { email: user.email, cv: name, today, applications, saved: saved.map(s => s.slug) });
+        return reply(200, {
+          email: user.email,
+          cv: name,
+          portfolio: user.portfolio,
+          today,
+          applications,
+          saved: saved.map(s => s.slug),
+        });
       },
       /** Records one application, or brings in a list that was kept in the browser. What the account already has stays as it is. */
       async POST(request) {
@@ -360,7 +433,7 @@ export function handlers(query, mailboxes = {}, prove = async () => null) {
                 [user.id, slug],
               )
             : await query(
-                `update applications set status = $3::text, replied_on = case when $3::text <> 'Applied' then coalesce(replied_on, ${TODAY}) end, follow_up_on = case when $3::text = 'Applied' then ${TODAY} + 7 end, meets_at = case when $3::text in ('Interview', 'Offer') then meets_at end where user_id = $1 and slug = $2 returning slug`,
+                `update applications set status = $3::text, replied_on = case when $3::text not in ('Applied', 'Bounced') then coalesce(replied_on, ${TODAY}) end, follow_up_on = case when $3::text = 'Applied' then ${TODAY} + 7 end, meets_at = case when $3::text in ('Interview', 'Offer') then meets_at end where user_id = $1 and slug = $2 returning slug`,
                 [user.id, slug, status],
               );
         if (!rows.length) throw new Refused(404, 'missing');

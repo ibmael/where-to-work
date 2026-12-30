@@ -2573,3 +2573,53 @@
 #m .find input:focus-visible {
   outline: 0;
 }
+#m .sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* the code for a new address, and the question about a portfolio */
+#m form.gate input.code {
+  min-height: 3.6rem;
+  font:
+    600 1.7rem/1 'IBM Plex Sans Arabic',
+    monospace;
+  letter-spacing: 0.5em;
+  text-align: center;
+  text-indent: 0.5em;
+  font-variant-numeric: tabular-nums;
+}
+#m .gate .plain:disabled {
+  opacity: 0.6;
+}
+#m .gate .ask {
+  display: grid;
+  gap: 0.5rem;
+}
+#m .gate .ask p {
+  margin: 0;
+  font-size: 0.88rem;
+}
+#m .gate .ask p small,
+#m .gate .later {
+  color: var(--soft);
+  font-size: 0.8rem;
+}
+#m .gate [hidden] {
+  display: none;
+}
+#m .n1.due::after {
+  content: '';
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-inline-start: 0.35rem;
+  border-radius: 50%;
+  background: #d93a2b;
+}
+#m .who > div:nth-child(3) {
+  min-width: 0;
+}

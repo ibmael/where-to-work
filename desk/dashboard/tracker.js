@@ -86,9 +86,11 @@ export async function tracker() {
           .sort((a, b) => (b.repliedOn || b.sentOn).localeCompare(a.repliedOn || a.sentOn))
           .map(a => line(a, { today: data.today, opened, note }));
   const list = () => {
-    if (tab === 'dash') return;
+    const box = $('.tls', el);
+    // there is no list on the summary, before the first application, or while a form is open
+    if (tab === 'dash' || !box) return;
     const l = rows();
-    $('.tls', el).innerHTML = l.slice(0, limit).join('') || `<li class="none">${T('مفيش حاجة هنا')}</li>`;
+    box.innerHTML = l.slice(0, limit).join('') || `<li class="none">${T('مفيش حاجة هنا')}</li>`;
   };
   /** With `again` the page was only read again, so a form that is being filled in stays as it is. */
   const draw = (node, again) => {
@@ -149,8 +151,8 @@ export async function tracker() {
   const click = async e => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.me === 'pass') {
-      enter.change();
+    if (b.dataset.me === 'pass' || b.dataset.me === 'folio') {
+      b.dataset.me === 'pass' ? enter.change() : enter.folio();
       play('tab');
       draw(el);
       return $('.gate input:not([hidden])', el).focus();
@@ -244,13 +246,15 @@ export async function tracker() {
           ? 'no'
           : done
             ? 'sent'
-            : ({ Rejected: 'reject', Replied: 'sent', Applied: 'unsave', unmeet: 'unsave' }[b.dataset.set] ??
-              'interview'),
+            : ({ Rejected: 'reject', Bounced: 'reject', Replied: 'sent', Applied: 'unsave', unmeet: 'unsave' }[
+                b.dataset.set
+              ] ?? 'interview'),
       );
       await refresh();
       if (r?.status === 204) {
         opened = data.applications[at]?.id ?? null;
-        if (!TABS[tab][1]?.(data.applications[at])) tab = 'all';
+        if (!TABS[tab][1]?.(data.applications[at]))
+          tab = data.applications[at]?.status === 'Bounced' ? 'bounce' : 'all';
       } else opened = null;
       again();
     }

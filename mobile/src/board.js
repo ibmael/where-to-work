@@ -13,7 +13,7 @@ import {
   twoWeeks,
   waits,
 } from '../../desk/application-record.js';
-import { change, drop, refresh, useAccount } from './account';
+import { change, drop, refresh, unsaid, useAccount } from './account';
 import { Again } from './again';
 import { Meeting } from './meeting';
 import { Rise, still, to, useCount } from './motion';
@@ -23,6 +23,7 @@ import { done, refuse, tick } from './touch';
 import { useTrip } from './trip';
 import { Button, C, Chip, Icon, Say } from './ui';
 
+const bounced = a => a.status === 'Bounced';
 function Count({ n, name, hot }) {
   return (
     <View style={[styles.count, hot && styles.hot]} accessible accessibilityLabel={`${n} ${name}`}>
@@ -119,7 +120,7 @@ function Fortnight({ list, today }) {
 
 const State = ({ status, name }) => {
   const good = ['Interview', 'Offer'].includes(status),
-    color = good ? C.on : status === 'Replied' ? C.act : status === 'Rejected' ? C.bad : C.soft;
+    color = good ? C.on : status === 'Replied' ? C.act : ['Rejected', 'Bounced'].includes(status) ? C.bad : C.soft;
   return (
     <View style={[styles.state, good && styles.good]}>
       <Say size={12.5} face="bold" color={color}>
@@ -189,7 +190,7 @@ function Row({ a, open, onOpen, onRemind, today }) {
             {T('إيه اللي حصل؟')}
           </Say>
           <View style={styles.acts}>
-            {['Applied', 'Replied', 'Interview', 'Offer', 'Rejected'].map(s => (
+            {['Applied', 'Replied', 'Interview', 'Offer', 'Rejected', ...(isMail(a) ? ['Bounced'] : [])].map(s => (
               <Chip
                 key={s}
                 testID={`set-${s}`}
@@ -285,6 +286,7 @@ export function Board({ top, bottom }) {
     ['reply', T('ردّوا'), answered],
     ['due', T('متابعة'), x => due(x, today)],
     ['mail', T('إيميلات'), isMail],
+    ...(a.some(bounced) ? [['bounce', T('ما وصلتش'), bounced]] : []),
   ];
   const room = { paddingTop: top, paddingBottom: bottom, paddingHorizontal: 16 };
   if (!known) return null;
@@ -341,24 +343,33 @@ export function Board({ top, bottom }) {
       // the row grows a little later, and only then is there room to go all the way
       setTimeout(() => (aims.current = false), 700);
     },
-    again = pending?.again && a.find(x => x.id === pending.again && due(x, today)),
-    asks = again ? (
-      <Need
-        at={0}
-        icon="MailCheck"
-        name={T('بعتّ تذكير {0}؟', again.company)}
-        words={T('قولنا عشان ما نفكّركش بيها قبل أسبوع')}
-        onPress={() => setReminds(again.id)}
-      />
-    ) : pending && !pending.again && companies.some(c => c.slug === pending.slug) ? (
-      <Need
-        at={0}
-        icon="MailCheck"
-        name={T('بعتّ رسالة {0}؟', pending.name)}
-        words={T('قولنا عشان نسجّلها ونفكّرك تتابعها')}
-        onPress={() => pick(pending.slug, 'cv')}
-      />
-    ) : null;
+    /** The letters that were opened in the mail app, and that nobody said were sent. */
+    asks = [...pending.filter(p => p.again), ...unsaid()].flatMap((p, k) => {
+      const again = p.again && a.find(x => x.id === p.again && due(x, today));
+      if (again)
+        return (
+          <Need
+            key={`again ${p.again}`}
+            at={k}
+            icon="MailCheck"
+            name={T('بعتّ تذكير {0}؟', again.company)}
+            words={T('قولنا عشان ما نفكّركش بيها قبل أسبوع')}
+            onPress={() => setReminds(again.id)}
+          />
+        );
+      return companies.some(c => c.slug === p.slug) ? (
+        <Need
+          key={p.slug}
+          at={k}
+          icon="MailCheck"
+          name={T('بعتّ رسالة {0}؟', p.name)}
+          words={T('قولنا عشان نسجّلها ونفكّرك تتابعها')}
+          onPress={() => pick(p.slug, 'cv')}
+        />
+      ) : (
+        []
+      );
+    });
   if (!a.length)
     return (
       <View style={[styles.all, styles.alone, room]}>
@@ -377,8 +388,9 @@ export function Board({ top, bottom }) {
     talkOf = x =>
       meets(x) && (meets(x) > Date.now() ? riyadh.words(meets(x), settings.lang) : T('ميعادها عدّى. قول إيه اللي حصل')),
     later = a.filter(x => due(x, today)),
+    // the tab of returned letters goes with the last of them
     rows = a
-      .filter(TABS.find(([id]) => id === tab)[2])
+      .filter((TABS.find(([id]) => id === tab) ?? TABS[0])[2])
       .sort((x, y) => (y.repliedOn || y.sentOn).localeCompare(x.repliedOn || x.sentOn));
   return (
     <FlatList
@@ -419,7 +431,7 @@ export function Board({ top, bottom }) {
             <Count n={n(answered)} name={T('ردّوا')} />
             <Count n={talks.length} name={T('مقابلات')} hot={talks.length > 0} />
           </View>
-          {(asks || talks.length > 0 || later.length > 0) && (
+          {(asks.length > 0 || talks.length > 0 || later.length > 0) && (
             <View style={styles.needs}>
               <Say face="bold">{T('محتاجك دلوقتي')}</Say>
               {asks}

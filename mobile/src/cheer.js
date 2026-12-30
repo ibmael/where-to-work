@@ -2,12 +2,14 @@
 import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { BOTH, still, to } from './motion';
+import { total } from './account';
 import { useTrip } from './trip';
 import { C, Icon, Say } from './ui';
 
 export function Cheer({ size: { width: w, height: h }, goal, name, onDone }) {
   const { T, rtl } = useTrip(),
-    v = useRef(null);
+    v = useRef(null),
+    count = useRef(total());
   v.current ??= { fly: new Animated.Value(0), land: new Animated.Value(0), word: new Animated.Value(0) };
   const { fly, land, word } = v.current,
     side = rtl ? -1 : 1,
@@ -75,6 +77,11 @@ export function Cheer({ size: { width: w, height: h }, goal, name, onDone }) {
             {T('اتسجّلت: {0}', name)}
           </Say>
         </View>
+        <View style={[styles.pill, styles.nth]}>
+          <Say face="bold" size={13} testID="nth">
+            {T('التقديم رقم {0}', count.current)}
+          </Say>
+        </View>
       </Animated.View>
     </View>
   );
@@ -104,5 +111,6 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     backgroundColor: C.act,
   },
+  nth: { marginTop: 6, paddingVertical: 4, backgroundColor: C.up },
   shrink: { flexShrink: 1 },
 });

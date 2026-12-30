@@ -1,7 +1,7 @@
 /* The three places of the app. A light moves under the one that is open. */
 import { useState } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
-import { urgent, useAccount } from './account';
+import { total, urgent, useAccount } from './account';
 import { useFollow } from './motion';
 import { goTo, useScreen } from './screen';
 import { tick } from './touch';
@@ -23,7 +23,9 @@ export function Tabs({ bottom, hidden }) {
     slide = useFollow(at * each * (rtl ? -1 : 1)),
     away = useFollow(hidden ? TABS + bottom + 20 : 0);
   useAccount();
-  const news = urgent();
+  // the number is how many companies were applied to; the dot says that something waits for the visitor
+  const news = urgent(),
+    sent = total();
   return (
     <Animated.View
       pointerEvents={hidden ? 'none' : 'auto'}
@@ -40,7 +42,11 @@ export function Tabs({ bottom, hidden }) {
           testID={`tab-${id}`}
           accessibilityRole="tab"
           accessibilityState={{ selected: id === tab }}
-          accessibilityLabel={id === 'work' && news ? `${name}، ${T('{0} محتاجينك', news)}` : name}
+          accessibilityLabel={
+            id === 'work'
+              ? [name, sent && T('التقديمات: {0}', sent), news && T('{0} محتاجينك', news)].filter(Boolean).join('، ')
+              : name
+          }
           android_ripple={{ color: '#ffffff12', borderless: true }}
           onPress={() => {
             tick();
@@ -50,13 +56,14 @@ export function Tabs({ bottom, hidden }) {
         >
           <View>
             <Icon name={icon} size={22} color={id === tab ? C.act : C.soft} />
-            {id === 'work' && news > 0 && (
-              <View style={styles.badge}>
+            {id === 'work' && sent > 0 && (
+              <View style={styles.badge} testID="sent-count">
                 <Say face="bold" size={10.5} color={C.on} style={styles.count} maxFontSizeMultiplier={1}>
-                  {news}
+                  {sent}
                 </Say>
               </View>
             )}
+            {id === 'work' && news > 0 && <View style={styles.dot} testID="needs-you" />}
           </View>
           <Say
             face={id === tab ? 'bold' : 'text'}
@@ -100,4 +107,13 @@ const styles = StyleSheet.create({
     backgroundColor: C.act,
   },
   count: { lineHeight: 14 },
+  dot: {
+    position: 'absolute',
+    top: -3,
+    start: -8,
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: C.bad,
+  },
 });

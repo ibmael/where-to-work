@@ -3,6 +3,11 @@ import { EN } from '../../desk/english.js';
 import { guideIn } from '../../desk/trip-guide.js';
 
 export const MORE = {
+  'التقديمات: {0}': 'Applications: {0}',
+  'التقديم رقم {0}': 'Application no. {0}',
+  'مش مشكلة. تقدر تضيفه بعدين من «حسابي».': 'No problem. You can add it later from “Account”.',
+  'الكود ما بيوصلش؟ أكّد من الموقع بحساب Google': 'No code? Confirm on the site with Google',
+  'البورتفوليو. اضغط عشان تغيّره': 'Your portfolio. Press to change it',
   'التطبيق محتاج مكانك عشان يوصّلك. اسمح له من إعدادات الموبايل.':
     'The app needs your place to lead you. Allow it in the phone settings.',
   'الموبايل بيدّي مكانك التقريبي بس. اختار «دقيق» من إعدادات الموبايل عشان نوصّلك صح.':

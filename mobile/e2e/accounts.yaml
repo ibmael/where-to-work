@@ -36,6 +36,13 @@ appId: com.ibmael.wheretowork
 - extendedWaitUntil:
     visible: '.*tester-cv.*'
     timeout: 20000
+- scrollUntilVisible: { element: { id: 'folio-yes' } }
+- tapOn: { id: 'folio-yes' }
+- scrollUntilVisible: { element: { id: 'folio' } }
+- tapOn: { id: 'folio' }
+- inputText: 'tester.dev/work'
+- hideKeyboard
+- scrollUntilVisible: { element: { id: 'password' } }
 - tapOn: { id: 'password' }
 - inputText: 'secret1'
 - hideKeyboard
@@ -43,6 +50,19 @@ appId: com.ibmael.wheretowork
 - tapOn: { id: 'same' }
 - takeScreenshot: 7-filled
 - tapOn: { id: 'enter' }
+# the account opens with the code that was emailed, which is always the same one on this server
+- extendedWaitUntil:
+    visible: { id: 'code' }
+    timeout: 60000
+- waitForAnimationToEnd: { timeout: 4000 }
+- takeScreenshot: 7-code
+- tapOn: { id: 'code' }
+- inputText: '111111'
+- extendedWaitUntil:
+    visible: 'الكود غلط.*'
+    timeout: 20000
+- tapOn: { id: 'code' }
+- inputText: '123456'
 # signing up goes back to the company, and the letter is made from the words of the CV
 - extendedWaitUntil:
     visible: { id: 'subject' }
@@ -50,6 +70,7 @@ appId: com.ibmael.wheretowork
 - waitForAnimationToEnd: { timeout: 5000 }
 - takeScreenshot: 8-letter
 - assertVisible: '(?s).*Frontend Developer.*'
+- assertVisible: '(?s).*https://tester.dev/work.*'
 - tapOn: { id: 'letter-ar' }
 - tapOn: { id: 'letter-en' }
 - scrollUntilVisible: { element: { id: 'send' } }

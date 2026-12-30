@@ -2,8 +2,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const KEY = 'wtw-settings';
-/** `saved` holds the bookmarked companies, `mailed` the ones that publish an email, `waits` the bookmarks that the account does not know yet, and `pending` a letter that was
-    opened in the mail app and that the visitor has not said was sent. */
+/** `saved` holds the bookmarked companies, `mailed` the ones that publish an email, `waits` the bookmarks that the account does not know yet, and `pending` the letters that were
+    opened in the mail app and that the visitor has not said were sent. */
 const settings = {
   lang: 'ar',
   ride: 'transit',
@@ -11,7 +11,7 @@ const settings = {
   seen: false,
   saved: [],
   mailed: [],
-  pending: null,
+  pending: [],
   waits: {},
 };
 
@@ -19,6 +19,8 @@ export const loadSettings = async () => {
   try {
     const kept = JSON.parse(await AsyncStorage.getItem(KEY));
     Object.assign(settings, kept);
+    // there used to be room for one letter only
+    if (!Array.isArray(settings.pending)) settings.pending = settings.pending ? [settings.pending] : [];
     // before there was one list for the phone and the site, the bookmarks were only here
     if (kept && !kept.waits) settings.waits = Object.fromEntries(settings.saved.map(s => [s, true]));
   } catch {

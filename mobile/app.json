@@ -2,7 +2,7 @@
   "expo": {
     "name": "WhereToWork",
     "slug": "where-to-work",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -10,7 +10,7 @@
     "platforms": ["android"],
     "android": {
       "package": "com.ibmael.wheretowork",
-      "versionCode": 4,
+      "versionCode": 5,
       "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#0f1214",

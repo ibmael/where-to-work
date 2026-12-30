@@ -70,10 +70,10 @@ export const returned = async () => {
   }
   return { email, letter, why };
 };
-/** For a forgotten password: Google confirms the address, and gives no permission to do anything with it. */
-export const leaveToProve = email => {
+/** For a forgotten password, or in place of a code: Google confirms the address, and gives no permission to do anything with it. */
+export const leaveToProve = (email, why = 'forgot') => {
   const state = crypto.randomUUID();
-  sessionStorage.setItem(ASKED, JSON.stringify({ state, email, kind: 'proof' }));
+  sessionStorage.setItem(ASKED, JSON.stringify({ state, email, kind: 'proof', why }));
   sessionStorage.setItem('wtw-back', JSON.stringify({ view: 'track' }));
   location.assign(
     `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ client_id: CLIENT, redirect_uri: `${location.origin}/`, response_type: 'id_token', scope: 'openid email', login_hint: email, prompt: 'select_account', state, nonce: state })}`,
@@ -82,14 +82,14 @@ export const leaveToProve = email => {
 /** The address and Google's word for it, when this page has just come back from asking. Without `token` the visitor did not agree. */
 export const proved = () => {
   if (answer?.kind !== 'proof') return null;
-  const { email, proof, state } = answer;
+  const { email, proof, state, why } = answer;
   let ours = false;
   try {
     ours = JSON.parse(atob(proof.split('.')[1].replaceAll('-', '+').replaceAll('_', '/'))).nonce === state;
   } catch {
     /* no word from Google */
   }
-  return { email, token: ours ? proof : null };
+  return { email, token: ours ? proof : null, why };
 };
 const keep = async (email, key, scope, time) => {
   if (!scope.split(' ').includes(SCOPE)) throw new Error('refused');

@@ -5,10 +5,9 @@ import { BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 import { recordIn } from '../../desk/application-record.js';
 import { writtenIn } from '../../desk/cv-letter.js';
 import { Writing } from './apply';
-import { notSent, openAgain, prepareAgain, sentAgain } from './letters';
+import { notSent, openAgain, prepareAgain, sentAgain, waitingAgain } from './letters';
 import { Rise } from './motion';
 import { useScreen } from './screen';
-import { settings } from './settings';
 import { done, refuse } from './touch';
 import { useTrip } from './trip';
 import { Button, C, Field, Icon, Say } from './ui';
@@ -20,7 +19,7 @@ export function Again({ a, today, room, onBack, onSent }) {
     [busy, setBusy] = useState(false),
     [why, setWhy] = useState(''),
     [turn, setTurn] = useState(0),
-    waiting = settings.pending?.again === a.id,
+    waiting = waitingAgain(a.id),
     writes = !waiting && !mail,
     way = writtenIn(a.subject) === 'ar' ? 'rtl' : 'ltr';
   useScreen(); // the letter that waits for an answer is kept with the screens
@@ -84,7 +83,7 @@ export function Again({ a, today, room, onBack, onSent }) {
       {waiting ? (
         <>
           <Button testID="again-sent" kind="main" icon="Check" label={T('أيوه، بعتّه')} busy={busy} onPress={left} />
-          <Button icon="Undo2" label={T('لسه، ارجع للتذكير')} onPress={notSent} />
+          <Button icon="Undo2" label={T('لسه، ارجع للتذكير')} onPress={() => notSent(waiting)} />
         </>
       ) : mail ? (
         <Rise style={styles.box}>

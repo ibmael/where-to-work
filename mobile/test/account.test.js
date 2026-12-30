@@ -14,6 +14,8 @@ const p = (globalThis.phone = {
   mails: [],
   clients: 1,
   online: true,
+  codes: false,
+  sends: true,
 });
 const NOTHING = 'export const Location = {}, LocationProfile = {}, LocationProvider = {};';
 const FAKES = {
@@ -58,12 +60,17 @@ let app, letters, screen, files, settings, SITE, db;
 before(async () => {
   db = new PGlite();
   await db.exec(await readFile(new URL('../../accounts/schema.sql', import.meta.url), 'utf8'));
-  const api = handlers(async (text, values) => (await db.query(text, values)).rows, { emdha: 'jobs@emdha.test' });
+  const query = async (text, values) => (await db.query(text, values)).rows,
+    boxes = { emdha: 'jobs@emdha.test', elm: 'jobs@elm.test' },
+    open = handlers(query, boxes),
+    coded = handlers(query, boxes, undefined, {
+      codes: { send: async () => p.sends, check: async (email, code) => code === '123456' },
+    });
   p.fetch = async (url, { credentials, ...o }) => {
     if (!p.online) throw new Error('offline');
     assert.equal(credentials, 'omit');
     const { host, pathname } = new URL(url),
-      run = api[pathname.replace('/api/', '')][o.method];
+      run = (p.codes ? coded : open)[pathname.replace('/api/', '')][o.method];
     return run(new Request(url, { method: o.method, body: o.body, headers: { ...o.headers, host } }));
   };
   app = await import('../src/account.js');
@@ -82,6 +89,8 @@ const join = async () => {
 beforeEach(async () => {
   p.online = true;
   p.clients = 1;
+  p.codes = false;
+  p.sends = true;
   p.mails.length = 0;
   if (!app) return;
   await app.leave();
@@ -128,13 +137,13 @@ test('leaves nothing of one person for the next, even without a network', async 
   await join();
   const file = await app.cvFile();
   assert.deepEqual(file.bytes, PDF);
-  screen.setPending({ slug: 'emdha', name: 'Emdha' });
+  screen.wait({ slug: 'emdha', name: 'Emdha' });
   p.online = false;
   await app.leave();
   assert.equal(app.account.email, null);
   assert.equal(p.secret.size, 0);
   assert.equal(p.files.size, 0);
-  assert.equal(settings.pending, null);
+  assert.deepEqual(settings.pending, []);
 });
 
 test('deletes the account and everything in it', async () => {
@@ -152,10 +161,10 @@ test('opens the letter in the mail app with the CV, and records it only when the
   assert.deepEqual(p.mails, [{ recipients: [to], subject: 'A job', body: 'Hello', attachments: [file.uri] }]);
   assert.equal(app.applied('emdha'), undefined);
   assert.equal(app.urgent(), 1);
-  assert.equal(await letters.sent(EMDHA, settings.pending), true);
+  assert.equal(await letters.sent(EMDHA, letters.waitingFor('emdha')), true);
   assert.equal(app.applied('emdha').subject, 'A job');
   assert.equal(app.applied('emdha').email, to);
-  assert.equal(settings.pending, null);
+  assert.deepEqual(settings.pending, []);
   assert.equal(screen.screen.sent, 'emdha');
 });
 
@@ -164,8 +173,8 @@ test('does not lose the question when the record could not be saved', async () =
   const { to, file } = await letters.prepare(EMDHA);
   await letters.openMail(EMDHA, { to, file, subject: 'A job', body: 'Hello' });
   p.online = false;
-  assert.equal(await letters.sent(EMDHA, settings.pending), false);
-  assert.equal(settings.pending.slug, 'emdha');
+  assert.equal(await letters.sent(EMDHA, letters.waitingFor('emdha')), false);
+  assert.equal(settings.pending[0].slug, 'emdha');
 });
 
 test('says so when the phone has no mail app', async () => {
@@ -175,7 +184,7 @@ test('says so when the phone has no mail app', async () => {
     await letters.openMail(EMDHA, { to: 'a@b.test', file: { uri: 'x' }, subject: 's', body: 'b' }),
     'no-mail',
   );
-  assert.equal(settings.pending, null);
+  assert.deepEqual(settings.pending, []);
 });
 
 test('changes, counts and deletes an application', async () => {
@@ -232,10 +241,10 @@ test('writes a reminder a week later, and counts the week again only when it was
   assert.equal(app.urgent(), 1, 'the same company is not counted twice');
   p.online = false;
   assert.equal(await letters.sentAgain(app.applied('emdha')), false);
-  assert.equal(settings.pending.again, 'emdha', 'the question stays when it could not be saved');
+  assert.equal(settings.pending[0].again, 'emdha', 'the question stays when it could not be saved');
   p.online = true;
   assert.equal(await letters.sentAgain(app.applied('emdha')), true);
-  assert.equal(settings.pending, null);
+  assert.deepEqual(settings.pending, []);
   assert.equal(app.urgent(), 0);
   assert.equal(app.applied('emdha').status, 'Applied');
 });
@@ -301,4 +310,59 @@ test('keeps the time of an interview', async () => {
   assert.equal(await app.change('emdha', { meetsAt: at }), true);
   assert.equal(app.applied('emdha').status, 'Interview');
   assert.equal(Date.parse(app.applied('emdha').meetsAt), Date.parse(at));
+});
+
+test('asks about every letter that was opened, not only the last one', async () => {
+  const ELM = { slug: 'elm', name: 'Elm' };
+  await join();
+  for (const company of [EMDHA, ELM, EMDHA]) {
+    const { to, file } = await letters.prepare(company);
+    await letters.openMail(company, { to, file, subject: `A job at ${company.name}`, body: 'Hello' });
+  }
+  assert.equal(app.urgent(), 2);
+  assert.equal(app.total(), 0, 'a letter is counted when it is said to have left');
+  assert.equal(await letters.sent(EMDHA, letters.waitingFor('emdha')), true);
+  assert.equal(app.total(), 1);
+  assert.equal(letters.waitingFor('elm').subject, 'A job at Elm');
+  assert.equal(await letters.sent(ELM, letters.waitingFor('elm')), true);
+  assert.equal(app.total(), 2);
+  assert.equal(app.urgent(), 0);
+});
+
+test('waits for the code of a new address, also after the app was closed', async () => {
+  p.codes = true;
+  const email = `person${++people}@example.com`;
+  assert.equal(await app.enter(true, email, 'secret1', CV, 'me.dev'), '');
+  assert.deepEqual([app.account.email, app.account.proving, app.code.sent], [null, email, true]);
+  assert.ok(app.code.next > Date.now() + 50_000);
+  await app.wake();
+  assert.equal(app.account.proving, email);
+  assert.equal(await app.prove('000000'), 'wrong-code');
+  assert.equal(await app.askCode(), '');
+  assert.equal(await app.prove('123456'), '');
+  assert.deepEqual([app.account.email, app.account.proving, app.account.cv], [email, '', NAME]);
+  assert.equal(app.account.portfolio, 'https://me.dev');
+});
+
+test('lets a wrong address go, and says when a code did not leave', async () => {
+  p.codes = true;
+  p.sends = false;
+  const email = `person${++people}@example.com`;
+  await app.enter(true, email, 'secret1', CV);
+  assert.equal(app.code.sent, false);
+  assert.equal(await app.askCode(), 'no-code');
+  assert.equal(await app.erase(), true);
+  assert.deepEqual([app.account.email, app.account.proving], [null, '']);
+  assert.equal((await db.query('select 1 from users where email = $1', [email])).rows.length, 0);
+});
+
+test('adds, changes and removes the portfolio', async () => {
+  await join();
+  assert.equal(app.account.portfolio, '');
+  assert.equal(await app.setPortfolio('github.com/me'), '');
+  assert.equal(app.account.portfolio, 'https://github.com/me');
+  assert.equal(await app.setPortfolio('nothing'), 'bad-page');
+  assert.equal(await app.setPortfolio(''), '');
+  await app.refresh();
+  assert.equal(app.account.portfolio, '');
 });
