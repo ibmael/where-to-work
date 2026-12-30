@@ -5,15 +5,19 @@ import { CLIENT } from './google.js'; // the public client ID, copied from desk/
 import { prover } from './google-proof.js';
 import mailboxes, { dead } from './mailboxes.js'; // written by scripts/make-public.mjs
 
-let sql;
 /** Connects on the first question, so that a missing address answers "down" rather than stopping the function. */
-const query = (text, values) => {
-  if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set.');
-  return (sql ??= neon(process.env.DATABASE_URL)).query(text, values);
+const connect = name => {
+  let sql;
+  return async (text, values) => {
+    if (!process.env[name]) throw new Error(`${name} is not set.`);
+    return (sql ??= neon(process.env[name].trim())).query(text, values);
+  };
 };
-/** New addresses are asked for a code once CHECK_EMAILS holds the address of the site, which the sign-in service must know too. */
-const { CHECK_EMAILS: site, NEON_AUTH_BASE_URL: base } = process.env;
+const query = connect('DATABASE_URL');
+/** New addresses are asked for a code once CHECK_EMAILS holds the address of the site, which the sign-in service must know too.
+    The service is in a project of its own: CODES_AUTH_URL is its address, and CODES_DATABASE_URL removes what it kept of a visitor. */
+const { CHECK_EMAILS: site, CODES_AUTH_URL: base } = process.env;
 export const live = handlers(query, mailboxes, prover(CLIENT), {
   dead,
-  codes: site && base ? codes({ base, site, query }) : null,
+  codes: site && base ? codes({ base, site, query: connect('CODES_DATABASE_URL') }) : null,
 });
