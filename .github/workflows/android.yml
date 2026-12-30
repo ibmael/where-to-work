@@ -109,7 +109,7 @@ jobs:
         if: matrix.flow == 'accounts'
         working-directory: .
         run: |
-          echo '{"emdha":{"general":[{"email":"jobs@company.test"}]}}' > desk/contacts.json
+          echo '{"emdha":{"general":[{"email":"jobs@company.test"}]},"stc-solutions":{"general":[{"email":"Jobs@Company.test"}]}}' > desk/contacts.json
           node scripts/make-public.mjs
           nohup node scripts/site-local.mjs 4340 > /tmp/site.txt 2>&1 &
           sleep 5 && curl -fsS http://localhost:4340/api/applications

@@ -1,0 +1,20 @@
+# A company whose address already had a letter: the app says so, and the first press opens nothing.
+appId: com.ibmael.wheretowork
+---
+- tapOn: { id: 'tab-map' }
+- waitForAnimationToEnd: { timeout: 4000 }
+- tapOn: { id: 'company-SECOND' }
+- waitForAnimationToEnd: { timeout: 4000 }
+- tapOn: { id: 'pane-cv' }
+- extendedWaitUntil:
+    visible: { id: 'subject' }
+    timeout: 60000
+- scrollUntilVisible: { element: { id: 'send' }, centerElement: true }
+- assertVisible: { id: 'wrote-before' }
+- takeScreenshot: 25-wrote-before
+- tapOn: { id: 'send' }
+- extendedWaitUntil:
+    visible: '.*Nothing was sent now.*'
+    timeout: 20000
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: 26-press-again

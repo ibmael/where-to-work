@@ -144,6 +144,11 @@ adb('shell', 'cmd', 'alarm', 'set-time', String(Date.now()));
 console.log(`the clock is back after ${Math.round((Date.now() - before) / 1000)} s`);
 writeFileSync('e2e/accounts-again.yaml', readFileSync('e2e/accounts-again.yaml', 'utf8').replace('SECOND', SECOND));
 await screens('accounts-again');
+// another company with the address of the first letter: the first press must not open the mail app
+look();
+writeFileSync('e2e/accounts-repeat.yaml', readFileSync('e2e/accounts-repeat.yaml', 'utf8').replace('SECOND', SECOND));
+await screens('accounts-repeat');
+check(!/SEND_MULTIPLE|CHOOSER/.test(adb('logcat', '-d')), 'a second letter to one address waits for a second press');
 execFileSync('pkill', ['-f', 'site-local.mjs']);
 await screens('accounts-away');
 
