@@ -1,0 +1,221 @@
+/tmp/tester-cv.pdf: 1 file pushed, 0 skipped. 8.2 MB/s (508 bytes in 0.000s)
+Anonymous analytics enabled. To opt out, set MAESTRO_CLI_NO_ANALYTICS environment variable to any value before running Maestro.
+
+Running on test
+ > Flow accounts
+Launch app "com.ibmael.wheretowork" with clear state... COMPLETED
+Assert that id: search is visible... COMPLETED
+Take screenshot 1-map... COMPLETED
+Tap on id: field-business... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Take screenshot 2-field... COMPLETED
+Tap on id: field-business... COMPLETED
+Tap on id: search... COMPLETED
+Input text Emdha... COMPLETED
+Tap on id: company-emdha... COMPLETED
+Tap on id: save... COMPLETED
+Wait for animation to end within 5000 ms... COMPLETED
+Take screenshot 3-company... COMPLETED
+Tap on id: pane-cv... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Take screenshot 4-needs-account... COMPLETED
+Tap on id: need-account... COMPLETED
+Tap on id: enter... COMPLETED
+Assert that "الإيميل ده مش مكتوب صح" is visible... COMPLETED
+Take screenshot 5-gate... COMPLETED
+Tap on id: email... COMPLETED
+Input text tester@example.com... COMPLETED
+Hide Keyboard... COMPLETED
+Assert that "الإيميل ده مش مكتوب صح" is not visible... COMPLETED
+Tap on id: pick-cv... COMPLETED
+Assert that ".*tester-cv.*" is visible... COMPLETED
+Take screenshot 6-files... COMPLETED
+Tap on "tester-cv.pdf"... COMPLETED
+Run flow when "1 selected" is visible...
+Run flow when "1 selected" is visible... SKIPPED
+Assert that ".*tester-cv.*" is visible... COMPLETED
+Scrolling DOWN until id: folio-yes is visible with speed 40, visibility percentage 100%, timeout 20000 ms, with centering disabled... COMPLETED
+Tap on id: folio-yes... COMPLETED
+Scrolling DOWN until id: folio is visible with speed 40, visibility percentage 100%, timeout 20000 ms, with centering disabled... COMPLETED
+Tap on id: folio... COMPLETED
+Input text tester.dev/work... COMPLETED
+Hide Keyboard... COMPLETED
+Scrolling DOWN until id: password is visible with speed 40, visibility percentage 100%, timeout 20000 ms, with centering disabled... COMPLETED
+Tap on id: password... COMPLETED
+Input text secret1... COMPLETED
+Hide Keyboard... COMPLETED
+Scrolling DOWN until id: enter is visible with speed 40, visibility percentage 100%, timeout 20000 ms, with centering disabled... COMPLETED
+Tap on id: same... COMPLETED
+Take screenshot 7-filled... COMPLETED
+Tap on id: enter... COMPLETED
+Assert that id: code is visible... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Take screenshot 7-code... COMPLETED
+Tap on id: code... COMPLETED
+Input text 111111... COMPLETED
+Assert that "الكود غلط.*" is visible... COMPLETED
+Tap on id: code... COMPLETED
+Input text 123456... COMPLETED
+Assert that id: subject is visible... COMPLETED
+Wait for animation to end within 5000 ms... COMPLETED
+Take screenshot 8-letter... COMPLETED
+Assert that "(?s).*Frontend Developer.*" is visible... COMPLETED
+Assert that "(?s).*https://tester.dev/work.*" is visible... COMPLETED
+Tap on id: letter-ar... COMPLETED
+Tap on id: letter-en... COMPLETED
+Scrolling DOWN until id: send is visible with speed 40, visibility percentage 100%, timeout 20000 ms, with centering disabled... COMPLETED
+Take screenshot 9-send... COMPLETED
+Tap on id: send... COMPLETED
+UriPermission{24ac853 content://com.ibmael.wheretowork.MailComposerFileProvider/cached_expo_files/cv/tester-cv.pdf [user 0]}
+START u0 {act=android.intent.action.CHOOSER flg=0x1 cmp=com.android.intentresolver/.ChooserActivityLauncher (has extras)} with LAUNCH_MULTIPLE from uid 10211 (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+START u0 {act=android.intent.action.SEND_MULTIPLE flg=0xb080001 xflg=0x1 cmp=com.google.android.gm/.ComposeActivityGmailExternal clip={null {U(content)}} (has extras)} with LAUNCH_MULTIPLE from uid 10211 (realCallingUid=10107) (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+ok   another app is in front for the letter ResumedActivity=ActivityRecord{f8453cf u0 com.google.android.gm/.welcome.WelcomeTourActivity t9}
+ok   the mail app was given the CV 
+args: [-p, com.ibmael.wheretowork, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "com.ibmael.wheretowork"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="com.ibmael.wheretowork"
+data="android.intent.category.LAUNCHER"
+Running on test
+ > Flow accounts-sent
+Assert that id: was-sent is visible... COMPLETED
+Take screenshot 11-asked... COMPLETED
+Tap on id: was-sent... COMPLETED
+Assert that ".*Emdha.*|.*إمضاء.*" is visible... COMPLETED
+Wait for animation to end within 5000 ms... COMPLETED
+Take screenshot 12-recorded... COMPLETED
+Tap on id: back... COMPLETED
+Assert that ".*التقديمات: 1.*" is visible... COMPLETED
+Take screenshot 12-counted... COMPLETED
+ok   the company saved on the phone is on the site emdha
+ok   the application of the phone is on the site 
+Running on test
+ > Flow accounts-late
+Launch app "com.ibmael.wheretowork"... COMPLETED
+Assert that id: tab-work is visible... COMPLETED
+Tap on id: tab-work... COMPLETED
+Assert that "متابعة واحدة ميعادها جه" is visible... COMPLETED
+Take screenshot 20-late... COMPLETED
+Tap on id: only-due... COMPLETED
+Scrolling DOWN until id: row-emdha is visible with speed 40, visibility percentage 100%, timeout 20000 ms, with centering enabled... COMPLETED
+Tap on id: row-emdha... COMPLETED
+Scrolling DOWN until id: again is visible with speed 40, visibility percentage 100%, timeout 20000 ms, with centering disabled... COMPLETED
+Take screenshot 21-late-company... COMPLETED
+Tap on id: again... COMPLETED
+Assert that id: again-body is visible... COMPLETED
+Assert that "(?s).*I am writing to follow up.*" is visible... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Take screenshot 22-reminder... COMPLETED
+Scrolling DOWN until id: again-send is visible with speed 40, visibility percentage 100%, timeout 20000 ms, with centering disabled... COMPLETED
+Take screenshot 22-reminder-end... COMPLETED
+Tap on id: again-send... COMPLETED
+ok   the reminder was handed to the mail app with the CV START u0 {act=android.intent.action.SEND_MULTIPLE flg=0xb080001 xflg=0x1 cmp=com.google.android.gm/.ComposeActivityGmailExternal clip=
+args: [-p, com.ibmael.wheretowork, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "com.ibmael.wheretowork"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="com.ibmael.wheretowork"
+data="android.intent.category.LAUNCHER"
+Running on test
+ > Flow accounts-late-sent
+Assert that id: again-sent is visible... COMPLETED
+Take screenshot 23-reminder-asked... COMPLETED
+Tap on id: again-sent... COMPLETED
+Assert that "متابعة واحدة ميعادها جه" is not visible... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Take screenshot 24-reminded... COMPLETED
+Running on test
+ > Flow accounts-back
+Tap on id: tab-work... COMPLETED
+Assert that id: only-all is visible... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Take screenshot 13-board... COMPLETED
+Scrolling DOWN until id: set-Interview is visible with speed 40, visibility percentage 100%, timeout 20000 ms, with centering enabled... COMPLETED
+Tap on id: set-Interview... COMPLETED
+Wait for animation to end within 6000 ms... COMPLETED
+Take screenshot 14-interview... COMPLETED
+Scrolling DOWN until id: set-meets is visible with speed 40, visibility percentage 100%, timeout 20000 ms, with centering enabled... COMPLETED
+Tap on id: set-meets... COMPLETED
+Wait for animation to end within 3000 ms... COMPLETED
+Take screenshot 14-interview-day... COMPLETED
+Tap on "تمام"... COMPLETED
+Wait for animation to end within 3000 ms... COMPLETED
+Take screenshot 14-interview-hour... COMPLETED
+Tap on "تمام"... COMPLETED
+Assert that ".*10:00.*" is visible... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Take screenshot 14-interview-set... COMPLETED
+ok   the time of the interview is on the site 2026-12-31T07:00:00Z
+ok   the phone tells about the interview two hours before android.text=String (فاضل ساعتين: الخميس، 31 ديسمبر في 10:00 ص)
+Running on test
+ > Flow accounts-notice
+Take screenshot 25-notice... COMPLETED
+Tap on ".*فاضل ساعتين.*"... COMPLETED
+Assert that id: set-meets is visible... COMPLETED
+Wait for animation to end within 5000 ms... COMPLETED
+Take screenshot 26-from-notice... COMPLETED
+the clock is back after 31 s
+Running on test
+ > Flow accounts-again
+Stop com.ibmael.wheretowork... COMPLETED
+Launch app "com.ibmael.wheretowork"... COMPLETED
+Assert that id: tab-me is visible... COMPLETED
+Tap on id: only-saved... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Assert that id: company-stc-solutions is visible... COMPLETED
+Take screenshot 15-saved... COMPLETED
+Assert that id: company-emdha is visible... COMPLETED
+Tap on id: tab-me... COMPLETED
+Assert that "tester@example.com" is visible... COMPLETED
+Take screenshot 16-me... COMPLETED
+Tap on id: lang-en... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Take screenshot 17-english... COMPLETED
+Running on test
+ > Flow accounts-repeat
+Tap on id: tab-map... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Tap on id: company-stc-solutions... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Tap on id: pane-cv... COMPLETED
+Assert that id: subject is visible... COMPLETED
+Scrolling DOWN until id: send is visible with speed 40, visibility percentage 100%, timeout 20000 ms, with centering enabled... COMPLETED
+Assert that id: wrote-before is visible... COMPLETED
+Take screenshot 28-wrote-before... COMPLETED
+Tap on id: send... COMPLETED
+Assert that id: sure-no is visible... COMPLETED
+Wait for animation to end within 3000 ms... COMPLETED
+Assert that ".*already wrote.*|.*بعتّ لنفس.*" is visible... COMPLETED
+Take screenshot 29-asked-first... COMPLETED
+Tap on id: sure-no... COMPLETED
+Assert that id: sure-yes is not visible... COMPLETED
+Assert that id: send is visible... COMPLETED
+ok   a second letter to one address waits for a second press 
+Running on test
+ > Flow accounts-away
+Stop com.ibmael.wheretowork... COMPLETED
+Launch app "com.ibmael.wheretowork"... COMPLETED
+Assert that id: tab-work is visible... COMPLETED
+Tap on id: tab-work... COMPLETED
+Assert that id: away is visible... COMPLETED
+Take screenshot 27-no-connection... COMPLETED
+Scrolling DOWN until id: row-emdha is visible with speed 40, visibility percentage 100%, timeout 20000 ms, with centering disabled... COMPLETED
+Tap on id: tab-me... COMPLETED
+Scrolling DOWN until id: leave is visible with speed 40, visibility percentage 100%, timeout 20000 ms, with centering disabled... COMPLETED
+Tap on id: leave... COMPLETED
+Assert that id: gate-new is visible... COMPLETED
+args: [-p, com.ibmael.wheretowork, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "com.ibmael.wheretowork"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="com.ibmael.wheretowork"
+data="android.intent.category.LAUNCHER"
+/sdcard/opening.mp4: 1 file pulled, 0 skipped. 45.4 MB/s (1163544 bytes in 0.024s)
+ok   the app never broke 

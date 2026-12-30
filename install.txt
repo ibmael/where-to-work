@@ -1,0 +1,8 @@
+/tmp/old-0.1.0.apk: 1 file pushed, 0 skipped. 125.8 MB/s (26863821 bytes in 0.204s)
+android/app/build/outputs/apk/release/app-release.apk: 1 file pushed, 0 skipped. 190.8 MB/s (38280786 bytes in 0.191s)
+ok   over versionCode=1 versionName=0.1.0: versionCode=7 versionName=0.4.2
+/tmp/old-0.2.0.apk: 1 file pushed, 0 skipped. 109.9 MB/s (27449050 bytes in 0.238s)
+android/app/build/outputs/apk/release/app-release.apk: 1 file pushed, 0 skipped. 237.0 MB/s (38280786 bytes in 0.154s)
+ok   over versionCode=2 versionName=0.2.0: versionCode=7 versionName=0.4.2
+android/app/build/outputs/apk/release/app-release.apk: 1 file pushed, 0 skipped. 279.2 MB/s (38280786 bytes in 0.131s)
+ok   on an empty phone: versionCode=7 versionName=0.4.2
