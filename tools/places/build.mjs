@@ -5,7 +5,7 @@
 // Districts: OpenStreetMap boundaries (© OpenStreetMap contributors, ODbL).
 //
 // Nobody has checked these places by hand. The site labels them as unconfirmed.
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { DuckDBInstance } from '@duckdb/node-api';
 
 const RELEASE = '2026-12-16.0';
@@ -16,6 +16,12 @@ const OUTPUT = new URL(
   import.meta.url,
 );
 const MIN_CONFIDENCE = 0.7;
+/**
+ * Software companies that the rules below miss: Overture files Microsoft under party planning, for example.
+ * Each one was matched to its place by the address or phone on its own site, or by a second source (December 2026).
+ * `at` replaces the point where Overture's own is in another district than the published address.
+ */
+const PICKED = JSON.parse(readFileSync(new URL('software.json', import.meta.url), 'utf8'));
 
 /** Our categories, and the Overture categories that go into each. Anything else is left out. */
 const CATEGORIES = {
@@ -129,19 +135,26 @@ async function downloadPlaces() {
     WHERE bbox.xmin BETWEEN ${BOX.west} AND ${BOX.east} AND bbox.ymin BETWEEN ${BOX.south} AND ${BOX.north}`);
 }
 
-const places = await rows(`
+const fetchPlaces = (where) =>
+  rows(`
   SELECT id, names."primary" AS name, names.common['en'] AS en, names.common['ar'] AS ar, confidence,
          websites, phones, addresses[1].freeform AS address, taxonomy."primary" AS kind,
          round((bbox.xmin + bbox.xmax) / 2, 6) AS lng, round((bbox.ymin + bbox.ymax) / 2, 6) AS lat
   FROM p
-  WHERE confidence >= ${MIN_CONFIDENCE} AND coalesce(operating_status, 'open') = 'open'
+  WHERE ${where}
   ORDER BY confidence DESC, id`);
+const places = await fetchPlaces(
+  `confidence >= ${MIN_CONFIDENCE} AND coalesce(operating_status, 'open') = 'open'`,
+);
+const picked = new Map(PICKED.map((p) => [p.id, p]));
+const pickedPlaces = await fetchPlaces(`id IN (${PICKED.map((p) => `'${p.id}'`)})`);
 
 const districts = await loadDistricts();
 const taken = new Set();
 const slugs = new Set();
 const companies = [];
 for (const place of places) {
+  if (picked.has(place.id)) continue;
   const name = tidy(place.name);
   let category = categoryOf.get(place.kind);
   // The source files many unrelated offices under real estate, so the name has to agree.
@@ -171,23 +184,14 @@ for (const place of places) {
   taken.add(key);
   if (site) taken.add(site);
 
-  const { en, ar } = bothNames(name, place);
-  let slug = `${latin(en)}`.slice(0, 60).replace(/-+$/, '');
-  if (slug.length < 3 || slugs.has(slug)) slug = `${slug || 'company'}-${place.id.slice(0, 8)}`;
-  slugs.add(slug);
-  companies.push({
-    id: place.id,
-    slug,
-    en,
-    ar,
-    category,
-    district: district.slug,
-    lat: +place.lat,
-    lng: +place.lng,
-    address: tidy(place.address ?? '').slice(0, 300) || null,
-    website: website ?? null,
-    phone: phone ?? null,
-  });
+  add(place, { ...bothNames(name, place), category, district, website, phone });
+}
+for (const place of pickedPlaces) {
+  const { en, ar = en, website, address, at = [+place.lng, +place.lat] } = picked.get(place.id);
+  const district = districts.find((d) => d.rings.some((ring) => inside(at, ring)));
+  if (!district) throw new Error(`${en} is outside every district.`);
+  const phone = place.phones?.map(cleanPhone).find(Boolean);
+  add({ ...place, lng: at[0], lat: at[1], address: address ?? place.address }, { en, ar, category: 'software', district, website, phone });
 }
 
 const used = new Set(companies.map((c) => c.district));
@@ -208,6 +212,24 @@ console.log(
     .join(', '),
 );
 
+function add(place, { en, ar, category, district, website, phone }) {
+  let slug = `${latin(en)}`.slice(0, 60).replace(/-+$/, '');
+  if (slug.length < 3 || slugs.has(slug)) slug = `${slug || 'company'}-${place.id.slice(0, 8)}`;
+  slugs.add(slug);
+  companies.push({
+    id: place.id,
+    slug,
+    en,
+    ar,
+    category,
+    district: district.slug,
+    lat: +place.lat,
+    lng: +place.lng,
+    address: tidy(place.address ?? '').slice(0, 300) || null,
+    website: website ?? null,
+    phone: phone ?? null,
+  });
+}
 function tidy(text) {
   return text
     .replace(/[\u200e\u200f\u202a-\u202e]/g, '')

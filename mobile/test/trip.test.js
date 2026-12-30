@@ -214,7 +214,7 @@ test('says so when the visitor is far from Riyadh', async () => {
 
 test('finds companies in both languages', () => {
   const { all, sectors } = readCompanies(companies, 'ar');
-  assert.equal(all.length, 818);
+  assert.equal(all.length, 944);
   assert.ok(sectors.length > 3);
   assert.deepEqual(
     find(all, 'EMDHA').map(c => c.slug),
