@@ -11,10 +11,10 @@ appId: com.ibmael.wheretowork
     timeout: 60000
 - scrollUntilVisible: { element: { id: 'send' }, centerElement: true }
 - assertVisible: { id: 'wrote-before' }
-- takeScreenshot: 25-wrote-before
+- takeScreenshot: 28-wrote-before
 - tapOn: { id: 'send' }
 - extendedWaitUntil:
     visible: '.*Nothing was sent now.*'
     timeout: 20000
 - waitForAnimationToEnd: { timeout: 3000 }
-- takeScreenshot: 26-press-again
+- takeScreenshot: 29-press-again
