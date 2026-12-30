@@ -1,4 +1,4 @@
-import { HR, WITH, expect, test } from './site.js';
+import { HR, RETURNS, SHARES, WITH, expect, test } from './site.js';
 
 const letter = async site => {
   await site.open();
@@ -56,4 +56,83 @@ test('counts every application on the button of the dashboard, and marks a lette
   await site.back();
   await expect(search).toHaveValue('nothing like this');
   await expect(count).toContainText('1');
+});
+
+const words = site => site.panel.locator('.words'),
+  send = site => words(site).locator('[data-write=send]'),
+  open = async (site, company) => {
+    await site.back();
+    await site.company(company);
+    await site.panel.locator('[data-tab=cv]').click();
+  };
+
+test('asks before a second letter to one address, also after the record was deleted', async ({ site, gmail }) => {
+  await letter(site);
+  await send(site).click();
+  await site.panel.locator('.mark [data-mark=drop]').click();
+  await expect(words(site).locator('.before')).toContainText('already wrote');
+  await send(site).click();
+  await expect(words(site).locator('.result')).toContainText('Nothing was sent now');
+  expect(gmail.letters).toHaveLength(1);
+  // another company on the map with the same address
+  await open(site, SHARES);
+  await send(site).click();
+  await expect(words(site).locator('.result')).toContainText('Nothing was sent now');
+  expect(gmail.letters).toHaveLength(1);
+  await expect(send(site)).toHaveText('Send again');
+  await send(site).click();
+  await expect(site.panel.locator('.mark [data-mark=show]')).toBeVisible();
+  expect(gmail.letters).toHaveLength(2);
+});
+
+test('does not remember a letter that Gmail refused, and remembers one that may have left', async ({ site, gmail }) => {
+  gmail.status = 429;
+  await letter(site);
+  await send(site).click();
+  await expect(words(site).locator('.result')).toContainText('Gmail');
+  gmail.status = 500;
+  await send(site).click();
+  await expect.poll(() => gmail.letters.length).toBe(2);
+  await expect(send(site)).toBeEnabled();
+  gmail.status = 200;
+  await send(site).click();
+  await expect(words(site).locator('.result')).toContainText('Nothing was sent now');
+  expect(gmail.letters).toHaveLength(2);
+});
+
+test('does not offer an address that returns letters', async ({ site }) => {
+  await letter(site);
+  await open(site, RETURNS);
+  await expect(words(site).locator('[data-write=copy]')).toBeVisible();
+  await expect(send(site)).toHaveCount(0);
+});
+
+test('sends nothing when it could not check, and works again afterwards', async ({ site, gmail, context }) => {
+  await letter(site);
+  await context.route('**/api/mailbox', route => route.abort());
+  await send(site).click();
+  await expect(words(site).locator('.result')).toContainText('could not check');
+  expect(gmail.letters).toHaveLength(0);
+  await context.unroute('**/api/mailbox');
+  await send(site).click();
+  await expect(site.panel.locator('.mark [data-mark=show]')).toBeVisible();
+  expect(gmail.letters).toHaveLength(1);
+});
+
+test('asks before the letter opens in Gmail for the second time', async ({ site, page }) => {
+  await letter(site);
+  await send(site).click();
+  await site.panel.locator('.mark [data-mark=drop]').click();
+  const around = words(site).locator('[data-write=around]'),
+    opened = () => page.evaluate(() => window.opened.length);
+  await page.evaluate(() => {
+    window.opened = [];
+    window.open = url => window.opened.push(url);
+  });
+  await around.evaluate(b => (b.hidden = false));
+  await around.click();
+  await expect(words(site).locator('.result')).toContainText('Nothing was sent now');
+  expect(await opened()).toBe(0);
+  await around.click();
+  await expect.poll(opened).toBe(1);
 });

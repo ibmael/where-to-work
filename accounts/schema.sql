@@ -62,3 +62,15 @@ alter table users add column if not exists portfolio text not null default '';
 
 -- Whether the address was shown to be theirs. Accounts from before codes were sent keep working.
 alter table users add column if not exists proved boolean not null default true;
+
+-- Which addresses a letter went to, and when the first one did. It outlives the application, so that nobody writes twice without knowing.
+create table if not exists letters (
+  user_id bigint not null references users on delete cascade,
+  email text not null check (email = lower(email)),
+  first_on date not null,
+  kept_at timestamptz not null default now(),
+  primary key (user_id, email)
+);
+insert into letters (user_id, email, first_on)
+  select user_id, lower(email), min(sent_on) from applications where email <> '' and source ilike '%email%' group by 1, 2
+  on conflict do nothing;

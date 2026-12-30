@@ -68,11 +68,24 @@ export const read = async () => {
 };
 export const add = (company, slug, source, mail = {}) =>
   done(ask('applications', 'POST', { company, slug, source, email: mail.to, subject: mail.subject }));
-/** The address a company published for applicants, null when it has none, and undefined when it could not be asked. */
+/** `to` is the address a company published for applicants, or null; `sentOn` is the day of the first letter to it, or ''.
+    Undefined when it could not be asked. */
 export const mailbox = async slug => {
   const r = await ask(`mailbox?slug=${encodeURIComponent(slug)}`);
-  return r?.ok ? (await r.json()).to : undefined;
+  return r?.ok ? r.json().catch(() => undefined) : undefined;
 };
+/** Asked just before a letter leaves, and it is remembered at once. Resolves to `{ first }`, to `{ sentOn }` when one went there before,
+    or to null when it could not be asked. The answer has to come while the browser still lets Google's window open. */
+export const claim = async (slug, again) => {
+  const r = await send(
+    'mailbox',
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug, again }) },
+    4000,
+  );
+  return r?.ok || r?.status === 409 ? r.json().catch(() => null) : null;
+};
+/** The letter did not leave. */
+export const unclaim = slug => ask('mailbox', 'DELETE', { slug });
 export const drop = slug => done(ask('applications', 'DELETE', { slug }));
 export const change = (slug, { status, followedUp, meetsAt }) =>
   done(ask('applications', 'PATCH', { slug, status, followedUp, meetsAt }));

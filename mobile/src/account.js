@@ -135,14 +135,11 @@ export async function erase() {
   return !!r?.ok;
 }
 
-/** The address a company published for applicants, null when it has none, and undefined when it could not be asked. */
-const boxes = new Map();
+/** `to` is the address a company published for applicants, or null; `sentOn` is the day of the first letter to it, or ''.
+    Undefined when it could not be asked. The day changes, so nothing is kept. */
 export async function mailbox(slug) {
-  if (boxes.has(slug)) return boxes.get(slug);
   const r = await api.ask(`mailbox?slug=${encodeURIComponent(slug)}`);
-  if (!r?.ok) return undefined;
-  boxes.set(slug, r.json.to);
-  return r.json.to;
+  return r?.ok ? r.json : undefined;
 }
 
 const changed = async (method, body) => {

@@ -34,11 +34,12 @@ if (process.platform !== 'win32')
 const boxes = await import('../site/lib/mailboxes.js');
 const api = handlers(
   async (text, values) => (await db.query(text, values)).rows,
-  boxes.default,
+  // the browser tests bring companies of their own
+  { ...boxes.default, ...JSON.parse(process.env.TEST_BOXES ?? '{}') },
   prover((await import('../site/lib/google.js')).CLIENT),
   // no email leaves this computer: the code is always 123456. With NO_CODES nobody is asked for one.
   {
-    dead: boxes.dead,
+    dead: [...boxes.dead, 'returned@company.test'],
     codes: process.env.NO_CODES ? null : { send: async () => true, check: async (email, code) => code === '123456' },
   },
 );

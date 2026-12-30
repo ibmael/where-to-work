@@ -21,15 +21,18 @@ const key = (company, lang) => `${company.slug} ${lang} ${account.cv} ${account.
 /** Resolves to the facts of the CV and the company's address, or to `{ why: 'cv' }` when the file did not come. */
 export async function prepare(company) {
   mineOnly();
-  const [file, to] = await Promise.all([cvFile(), mailbox(company.slug)]);
+  const [file, box] = await Promise.all([cvFile(), mailbox(company.slug)]);
   if (!file) return { why: 'cv' };
   const facts = await factsOfPdf(file.uri);
-  return { facts, to, file, lang: facts.arabic ? 'ar' : 'en' };
+  return { facts, to: box?.to, sentOn: box?.sentOn, file, lang: facts.arabic ? 'ar' : 'en' };
 }
 export const draftOf = (facts, company, lang) =>
   drafts.get(key(company, lang)) ??
   letter(facts, lang === 'ar' ? company.ar : company.en, lang, account.email, account.portfolio);
 export const keepDraft = (company, lang, draft) => drafts.set(key(company, lang), draft);
+
+/** The day of the first letter to this company's address, '' when there was none, and null when it could not be asked. */
+export const before = async company => (await mailbox(company.slug))?.sentOn ?? null;
 
 /** Opens the mail app with everything in place. Resolves to '' or to the reason it did not open. */
 export async function openMail(company, { to, file, subject, body }, more) {
@@ -59,7 +62,7 @@ export const waitingAgain = id => settings.pending.find(p => p.again === id);
 /** The second letter, to a company that has been silent for a week. `why` is 'cv' or 'to' when a part of it did not come. */
 export async function prepareAgain(a) {
   mineOnly();
-  const [file, to] = await Promise.all([cvFile(), a.email || (a.slug ? mailbox(a.slug) : null)]);
+  const [file, to] = await Promise.all([cvFile(), a.email || (a.slug ? mailbox(a.slug).then(box => box?.to) : null)]);
   if (to === null) return { why: 'none' };
   if (!file || !to) return { why: file ? 'to' : 'cv' };
   return {

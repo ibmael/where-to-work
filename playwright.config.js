@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { HR, RETURNS, SHARES, WITH } from './e2e/companies.js';
 
 const PORT = 4390;
 export default defineConfig({
@@ -27,6 +28,14 @@ export default defineConfig({
     ? undefined
     : {
         command: `node scripts/make-public.mjs && node scripts/site-local.mjs ${PORT}`,
+        // companies of the tests: two that share an address, and one whose address returns letters
+        env: {
+          TEST_BOXES: JSON.stringify({
+            [WITH.slug]: HR,
+            [SHARES.slug]: HR.toUpperCase(),
+            [RETURNS.slug]: 'returned@company.test',
+          }),
+        },
         url: `http://localhost:${PORT}`,
         reuseExistingServer: false,
       },

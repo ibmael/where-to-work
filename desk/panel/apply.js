@@ -42,7 +42,9 @@ export function apply(app) {
   /** Letters on their way, letters that left without being recorded, and why a letter did not leave. They outlive the form, which is drawn again whenever the visitor moves about. */
   const flying = new Set(),
     gone = new Set(),
-    trouble = new Map();
+    trouble = new Map(),
+    /** Companies whose address had a letter before, after the visitor was told so. The next press means it. */
+    warned = new Set();
 
   let holder,
     asked = 0;
@@ -51,7 +53,7 @@ export function apply(app) {
     if (holder === mine.account.email) return;
     holder = mine.account.email;
     known = null;
-    for (const kept of [drafts, flying, gone, trouble]) kept.clear();
+    for (const kept of [drafts, flying, gone, trouble, warned, boxes]) kept.clear();
   };
   /** Back from Google: the letter is as it was left, and one more press sends it. */
   let waitingLetter = null;
@@ -77,8 +79,9 @@ export function apply(app) {
       waitingLetter = null;
     }
     if (!known) box.innerHTML = `<p class="say" role="status">${T('بنكتب رسالتك من الـCV…')}</p>`;
-    const [f, to] = await Promise.all([facts(), boxes.has(c.slug) ? boxes.get(c.slug) : mine.mailbox(c.slug)]);
-    if (to !== undefined) boxes.set(c.slug, to);
+    const [f, box1] = await Promise.all([facts(), boxes.has(c.slug) ? boxes.get(c.slug) : mine.mailbox(c.slug)]);
+    if (box1) boxes.set(c.slug, box1);
+    const { to, sentOn } = box1 ?? {};
     if (!box.isConnected || turn0 !== asked) return;
     const busy = flying.has(c.slug),
       left = gone.has(c.slug),
@@ -103,7 +106,8 @@ export function apply(app) {
       <textarea name="body" maxlength="5000" dir="auto" aria-label="${T('الرسالة')}">${esc(d.body)}</textarea>${
         to
           ? `<p class="say to">${T('هتوصل لـ {0}', `<bdi dir="ltr">${esc(to)}</bdi>`)}<br>${straight ? T('من {0}، ومعاها الـCV بتاعك.', `<bdi dir="ltr">${esc(mine.account.email)}</bdi>`) : `${T('هتفتح جاهزة في إيميلك، وترفق إنت الـCV من جهازك.')} <a href="/api/cv" download>${T('مش على الجهاز ده؟ نزّله')}</a>`}</p>
-        <button type="button" class="go" data-write="send" ${busy || left ? 'disabled' : ''}>${busy ? T('بنبعت…') : left ? T('اتبعتت') : T('ابعت الرسالة')}</button>`
+        ${sentOn && !busy && !left ? `<p class="say before">${T('بعتّ لنفس الإيميل ده قبل كده: {0}.', when(sentOn))}</p>` : ''}
+        <button type="button" class="go" data-write="send" ${busy || left ? 'disabled' : ''}>${busy ? T('بنبعت…') : left ? T('اتبعتت') : warned.has(c.slug) ? T('ابعت تاني') : T('ابعت الرسالة')}</button>`
           : `<p class="say to">${to === null ? T('الشركة دي مش ناشرة إيميل. انسخ الرسالة وقدّم من صفحاتها اللي تحت.') : T('إيميل الشركة ما وصلش. اقفل الصفحة دي وافتحها تاني.')}</p>
         <button type="button" class="go" data-write="copy">${T('انسخ الرسالة')}</button>`
       }${straight && !store('wtw-gmail') ? `<p class="say first">${T('أول مرة بس: Google هتقول إنها لسه ما راجعتش الموقع. دوس Advanced، وبعدها Go to.')}</p>` : ''}<p class="say result" role="status">${left ? T('الرسالة اتبعتت، بس ما اتسجّلتش في الداشبورد.') : why ? UNSENT[why] : allowed.has(c.slug) ? T('Google وافقت. راجع رسالتك ودوس «ابعت الرسالة».') : ''}</p>
@@ -139,6 +143,7 @@ export function apply(app) {
       [form.subject, form.body, ...form.querySelectorAll('.langs button')].forEach(f => (f.disabled = on)),
     wayRound = why => !['unsure', 'many'].includes(why);
 
+  const when = day => (track.linked ? track.ago(day) : day);
   const UNSENT = {
     closed: T('Google ما اداتش الإذن، وما اتبعتش حاجة. جرّب تاني، أو افتحها في Gmail وابعتها بنفسك.'),
     refused: T('Google محتاجة موافقتك على الإرسال. اضغط تاني وعلّم على الاختيار.'),
@@ -155,7 +160,7 @@ export function apply(app) {
       say = t => (told.textContent = t),
       mail = {
         from: mine.account.email,
-        to: boxes.get(c.slug),
+        to: boxes.get(c.slug)?.to,
         subject: form.subject.value.trim(),
         body: form.body.value.trim(),
         file: known?.f,
@@ -165,7 +170,39 @@ export function apply(app) {
       say(T('اكتب الموضوع والرسالة الأول.'));
       return sound.play('no');
     }
-    if (around || !gmail.direct(mail.from)) {
+    const elsewhere = around || !gmail.direct(mail.from),
+      again = warned.has(c.slug);
+    const redraw = () => {
+      if (state.company === c && state.tab === 'cv' && !form.isConnected) drawLetter(c);
+    };
+    flying.add(c.slug);
+    b.disabled = true;
+    hold(form, true);
+    say(T('بنراجع إنك ما بعتّش لهم قبل كده…'));
+    // a letter from another mail program is remembered when the visitor says that it left
+    const asked = await (elsewhere ? mine.mailbox(c.slug) : mine.claim(c.slug, again));
+    flying.delete(c.slug);
+    b.disabled = false;
+    hold(form, false);
+    say('');
+    if (!asked) {
+      sound.play('no');
+      redraw();
+      return say(T('ما قدرناش نراجع إنت بعتّ لهم قبل كده ولا لأ، فما اتبعتش حاجة. جرّب تاني.'));
+    }
+    if (asked.sentOn && !again) {
+      warned.add(c.slug);
+      boxes.set(c.slug, { to: mail.to, sentOn: asked.sentOn });
+      redraw();
+      sound.play('no');
+      say(T('بعتّ لنفس الإيميل ده قبل كده: {0}. ما اتبعتش حاجة دلوقتي. لو متأكد، دوس تاني.', when(asked.sentOn)));
+      const go = $('[data-write=send]', form);
+      go.textContent = T('ابعت تاني');
+      // the second half of a double click is not an answer
+      go.disabled = b.disabled = true;
+      return void setTimeout(() => (go.disabled = b.disabled = false), 1200);
+    }
+    if (elsewhere) {
       log.hidden = false;
       b.disabled = true;
       setTimeout(() => (b.disabled = false), 3000);
@@ -182,12 +219,12 @@ export function apply(app) {
     allowed.delete(c.slug);
     flying.add(c.slug);
     hold(form, true);
-    const redraw = () => {
-      if (state.company === c && state.tab === 'cv' && !form.isConnected) drawLetter(c);
-    };
     try {
       await gmail.send(mail);
     } catch (e) {
+      // when it may have left, it stays remembered, and the next press is asked about it
+      if (e.message === 'unsure') warned.delete(c.slug);
+      else if (asked.first) await mine.unclaim(c.slug);
       if (e.message === 'popup') {
         say(T('بنفتح Google هنا، وهترجع لرسالتك زي ما هي…'));
         sessionStorage.setItem('wtw-back', JSON.stringify({ slug: c.slug, tab: 'cv', view: 'card', q: state.query }));
@@ -204,12 +241,14 @@ export function apply(app) {
       trouble.set(c.slug, why);
       hold(form, false);
       b.disabled = false;
-      b.textContent = T('ابعت الرسالة');
+      b.textContent = warned.has(c.slug) ? T('ابعت تاني') : T('ابعت الرسالة');
       $('.around', form).hidden = !wayRound(why);
       say(UNSENT[why]);
       return redraw();
     }
     store('wtw-gmail', 1);
+    warned.delete(c.slug);
+    boxes.delete(c.slug);
     sound.play('delivered');
     cheer(c);
     b.textContent = T('اتبعتت');
@@ -264,14 +303,18 @@ export function apply(app) {
       how === 'drop'
         ? await mine.drop(track.was(c.slug).id)
         : await mine.add(c.name, c.slug, how, {
-            to: boxes.get(c.slug),
+            to: boxes.get(c.slug)?.to,
             subject: $('.words form', ticket)?.subject.value,
           });
     if (!kept && mine.account.email === null) {
       state.wanted = { c, how };
       return app.showView('track');
     }
-    if (kept) gone.delete(c.slug);
+    if (kept) {
+      gone.delete(c.slug);
+      warned.delete(c.slug);
+      boxes.delete(c.slug); // the day of the first letter is asked for again
+    }
     sound.play(!kept ? 'no' : how === 'drop' ? 'unsave' : how === 'Email' ? 'delivered' : 'sent');
     if (kept && how === 'Email') cheer(c);
     if (state.company !== c && kept) {

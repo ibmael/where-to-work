@@ -1,16 +1,9 @@
 /* The site with everything outside it replaced, so that a test never reaches Google, a map server or a real mailbox. */
 import { test as base, expect } from '@playwright/test';
-import { readFile } from 'node:fs/promises';
+import { WITH } from './companies.js';
 
 export { expect };
-const read = async name => JSON.parse(await readFile(new URL(`../desk/${name}`, import.meta.url), 'utf8'));
-export const { companies } = await read('snapshot.json');
-export const careers = await read('careers.json');
-
-/** One company that publishes an email in these tests, and one that does not. */
-export const WITH = companies[0],
-  WITHOUT = companies[1],
-  HR = 'jobs@company.test';
+export { companies, careers, HR, RETURNS, SHARES, WITH, WITHOUT } from './companies.js';
 
 const STYLE = {
   version: 8,
@@ -49,7 +42,6 @@ export const test = base.extend({
     await context.route(/^https:\/\//, route => route.fulfill({ status: 204, body: '' }));
     await context.route('https://tiles.openfreemap.org/styles/**', route => route.fulfill({ json: STYLE }));
     await context.route('**/mailed.json', route => route.fulfill({ json: [WITH.slug] }));
-    await context.route('**/api/mailbox**', route => route.fulfill({ json: { to: HR } }));
     await context.route('**/google.js', route =>
       route.fulfill({ contentType: 'text/javascript', body: "export const CLIENT = 'test-client';" }),
     );

@@ -8,6 +8,13 @@ export const EN = {
   'افتح الخريطة': 'Open the map',
   'حدّث الصفحة': 'Reload the page',
   'الصفحة ما حمّلتش.': 'The page did not load.',
+  // a letter to an address that had one
+  'بعتّ لنفس الإيميل ده قبل كده: {0}.': 'You already wrote to this address: {0}.',
+  'بعتّ لنفس الإيميل ده قبل كده: {0}. ما اتبعتش حاجة دلوقتي. لو متأكد، دوس تاني.':
+    'You already wrote to this address: {0}. Nothing was sent now. If you are sure, press again.',
+  'بنراجع إنك ما بعتّش لهم قبل كده…': 'Checking that you have not written to them before…',
+  'ما قدرناش نراجع إنت بعتّ لهم قبل كده ولا لأ، فما اتبعتش حاجة. جرّب تاني.':
+    'We could not check whether you wrote to them before, so nothing was sent. Try again.',
   // accounts
   'مفيش حاجة مستنياك دلوقتي.': 'Nothing is waiting for you now.',
   'أكّد إيميلك الأول بالكود اللي وصلك.': 'First confirm your email with the code you were sent.',

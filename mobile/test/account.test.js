@@ -366,3 +366,14 @@ test('adds, changes and removes the portfolio', async () => {
   await app.refresh();
   assert.equal(app.account.portfolio, '');
 });
+
+test('knows that a letter went to an address before, also after the record was deleted', async () => {
+  await join();
+  assert.equal(await letters.before(EMDHA), '');
+  await app.record(EMDHA, 'Email', { to: 'jobs@emdha.test', subject: 'A job' });
+  await app.drop('emdha');
+  assert.equal(await letters.before(EMDHA), app.account.today);
+  assert.equal((await letters.prepare(EMDHA)).sentOn, app.account.today);
+  p.online = false;
+  assert.equal(await letters.before(EMDHA), null, 'it could not be asked');
+});

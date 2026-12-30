@@ -2581,6 +2581,10 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+#m .words .before {
+  color: var(--ink);
+  font-weight: 600;
+}
 /* the code for a new address, and the question about a portfolio */
 #m form.gate input.code {
   min-height: 3.6rem;

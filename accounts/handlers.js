@@ -133,6 +133,17 @@ export function handlers(query, mailboxes = {}, prove = async () => null, { code
     if (count > most) throw new Refused(429, 'too-many');
   };
   const gone = new Set(dead.map(e => e.toLowerCase()));
+  /** The address a company published, unless letters to it come back. */
+  const boxOf = slug =>
+    Object.hasOwn(mailboxes, slug) && !gone.has(mailboxes[slug].toLowerCase()) ? mailboxes[slug] : null;
+  /** The day the first letter went to an address, or ''. */
+  const firstTo = async (id, to) =>
+    (
+      await query(
+        `select to_char(first_on, 'YYYY-MM-DD') as day from letters where user_id = $1 and email = lower($2::text)`,
+        [id, to],
+      )
+    )[0]?.day ?? '';
   const place = request => request.headers.get('x-real-ip') ?? 'local';
 
   const open = async id => {
@@ -327,7 +338,34 @@ export function handlers(query, mailboxes = {}, prove = async () => null, { code
         const user = await need(request),
           slug = new URL(request.url).searchParams.get('slug') ?? '';
         await limit(`mailbox:${user.id}`, 60);
-        return reply(200, { to: Object.hasOwn(mailboxes, slug) ? mailboxes[slug] : null });
+        const to = boxOf(slug);
+        return reply(200, { to, sentOn: to ? await firstTo(user.id, to) : '' });
+      },
+      /** Asked just before a letter leaves, and remembers it. A second letter to the same address needs `again`.
+          It is one step in the database, so that two open pages cannot both be the first. */
+      async POST(request) {
+        const user = await need(request),
+          { slug, again } = await bodyOf(request),
+          to = boxOf(text(slug, 200) ?? '');
+        await limit(`letter:${user.id}`, 60);
+        if (!to) throw new Refused(404, 'no-address');
+        const [first] = await query(
+          `insert into letters (user_id, email, first_on) values ($1, lower($2::text), ${TODAY}) on conflict do nothing returning email`,
+          [user.id, to],
+        );
+        if (first) return reply(200, { first: true });
+        if (again === true) return reply(200, { first: false });
+        return reply(409, { error: 'sent-before', sentOn: await firstTo(user.id, to) });
+      },
+      /** The letter did not leave after all. Only what was remembered a moment ago can be forgotten. */
+      async DELETE(request) {
+        const user = await need(request),
+          { slug } = await bodyOf(request);
+        await query(
+          `delete from letters where user_id = $1 and email = lower($2::text) and kept_at > now() - interval '15 minutes'`,
+          [user.id, boxOf(text(slug, 200) ?? '') ?? ''],
+        );
+        return reply(204);
       },
     },
     saved: {
@@ -406,6 +444,13 @@ export function handlers(query, mailboxes = {}, prove = async () => null, { code
           from jsonb_to_recordset($2::jsonb) as a(slug text, company text, source text, email text, subject text, status text, sent_on date, replied_on date, follow_up_on date)
           where (select count(*) from applications where user_id = $1::bigint) < ${MAX_APPLICATIONS}
           on conflict (user_id, slug) do nothing`,
+          [user.id, JSON.stringify(list)],
+        );
+        await query(
+          `insert into letters (user_id, email, first_on)
+          select $1::bigint, lower(email), min(coalesce(sent_on, ${TODAY})) from jsonb_to_recordset($2::jsonb) as a(source text, email text, sent_on date)
+          where email <> '' and source ilike '%email%' group by lower(email)
+          on conflict (user_id, email) do update set first_on = least(letters.first_on, excluded.first_on)`,
           [user.id, JSON.stringify(list)],
         );
         return reply(204);
