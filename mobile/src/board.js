@@ -15,6 +15,7 @@ import {
 } from '../../desk/application-record.js';
 import { change, drop, refresh, unsaid, useAccount } from './account';
 import { Again } from './again';
+import { sure } from './confirm';
 import { Meeting } from './meeting';
 import { Rise, still, to, useCount } from './motion';
 import { goTo, looked, pick, useScreen } from './screen';
@@ -134,7 +135,6 @@ function Row({ a, open, onOpen, onRemind, today }) {
   const { T } = useTrip(),
     { STATE, ago, channelOf } = recordIn(T),
     [busy, setBusy] = useState(''),
-    [sure, setSure] = useState(false),
     [failed, setFailed] = useState(false),
     act = (id, run) => async () => {
       setBusy(id);
@@ -214,9 +214,18 @@ function Row({ a, open, onOpen, onRemind, today }) {
             <Button
               icon="Trash2"
               kind="bad"
-              label={sure ? T('اضغط تاني للمسح') : T('امسح')}
+              testID="drop"
+              label={T('امسح')}
               busy={busy === 'drop'}
-              onPress={sure ? act('drop', () => drop(a.id)) : () => setSure(true)}
+              onPress={async () => {
+                const yes = await sure({
+                  title: T('تمسح التقديم ده؟'),
+                  words: T('تقديمك على {0} هيتشال من الداشبورد، ومش هيرجع.', `\u2068${a.company}\u2069`),
+                  yes: T('امسح'),
+                  bad: true,
+                });
+                if (yes) act('drop', () => drop(a.id))();
+              }}
             />
           </View>
           {failed && <Say color={C.bad}>{T('ما اتسجّلتش. اتأكد من النت وجرّب تاني.')}</Say>}

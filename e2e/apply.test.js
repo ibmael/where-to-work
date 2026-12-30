@@ -60,6 +60,7 @@ test('counts every application on the button of the dashboard, and marks a lette
 
 const words = site => site.panel.locator('.words'),
   send = site => words(site).locator('[data-write=send]'),
+  question = site => site.page.locator('dialog.sure'),
   open = async (site, company) => {
     await site.back();
     await site.company(company);
@@ -70,17 +71,22 @@ test('asks before a second letter to one address, also after the record was dele
   await letter(site);
   await send(site).click();
   await site.panel.locator('.mark [data-mark=drop]').click();
+  await question(site).locator('.yes').click();
   await expect(words(site).locator('.before')).toContainText('already wrote');
   await send(site).click();
-  await expect(words(site).locator('.result')).toContainText('Nothing was sent now');
+  await expect(question(site)).toContainText('already wrote');
+  await question(site).locator('.no').click();
+  await expect(question(site)).toHaveCount(0);
   expect(gmail.letters).toHaveLength(1);
   // another company on the map with the same address
   await open(site, SHARES);
   await send(site).click();
-  await expect(words(site).locator('.result')).toContainText('Nothing was sent now');
+  await expect(question(site)).toContainText('already wrote');
+  await site.page.keyboard.press('Escape');
+  await expect(question(site)).toHaveCount(0);
   expect(gmail.letters).toHaveLength(1);
-  await expect(send(site)).toHaveText('Send again');
   await send(site).click();
+  await question(site).locator('.yes').click();
   await expect(site.panel.locator('.mark [data-mark=show]')).toBeVisible();
   expect(gmail.letters).toHaveLength(2);
 });
@@ -96,7 +102,7 @@ test('does not remember a letter that Gmail refused, and remembers one that may 
   await expect(send(site)).toBeEnabled();
   gmail.status = 200;
   await send(site).click();
-  await expect(words(site).locator('.result')).toContainText('Nothing was sent now');
+  await expect(question(site)).toContainText('already wrote');
   expect(gmail.letters).toHaveLength(2);
 });
 
@@ -123,6 +129,7 @@ test('asks before the letter opens in Gmail for the second time', async ({ site,
   await letter(site);
   await send(site).click();
   await site.panel.locator('.mark [data-mark=drop]').click();
+  await question(site).locator('.yes').click();
   const around = words(site).locator('[data-write=around]'),
     opened = () => page.evaluate(() => window.opened.length);
   await page.evaluate(() => {
@@ -131,8 +138,8 @@ test('asks before the letter opens in Gmail for the second time', async ({ site,
   });
   await around.evaluate(b => (b.hidden = false));
   await around.click();
-  await expect(words(site).locator('.result')).toContainText('Nothing was sent now');
+  await expect(question(site)).toContainText('already wrote');
   expect(await opened()).toBe(0);
-  await around.click();
+  await question(site).locator('.yes').click();
   await expect.poll(opened).toBe(1);
 });

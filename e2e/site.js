@@ -66,6 +66,7 @@ export const test = base.extend({
       email: `tester.${info.workerIndex}.${Date.now()}.${++people}@gmail.com`,
       password: 'a good one',
       panel,
+      page,
       async open({ lang = 'en' } = {}) {
         await page.addInitScript(
           l => localStorage.getItem('wtw-pro-lang') || localStorage.setItem('wtw-pro-lang', l),
@@ -83,12 +84,12 @@ export const test = base.extend({
         await panel.locator(`.row[data-c="${slug}"]`).click();
       },
       /** Fills the form in and sends it. The code step comes next. */
-      async join({ portfolio } = {}) {
+      async join({ portfolio, lines } = {}) {
         await panel.locator('.follow').click();
         const form = panel.locator('form.gate');
         await form.locator('[name=email]').fill(site.email);
         await form.locator('[name=password]').fill(site.password);
-        await form.locator('input[type=file]').setInputFiles(cv());
+        await form.locator('input[type=file]').setInputFiles(cv(lines));
         for (const box of await form.locator('.tick input:not([name=show])').all()) await box.check();
         if (portfolio) {
           await form.locator('[data-folio="1"]').click();

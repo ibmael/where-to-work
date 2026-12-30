@@ -4,6 +4,7 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { notGoogle, reasonsIn } from '../../desk/account-words.js';
 import { holds } from '../../desk/cv-letter.js';
 import { account, askCode, code, enter, erase, leave, newPassword, prove, putCv, setPortfolio } from './account';
+import { sure } from './confirm';
 import { choosePdf } from './files';
 import { Rise } from './motion';
 import { linesOfPdf } from './reader';
@@ -97,7 +98,7 @@ export function Gate({ onForgot }) {
     [no, setNo] = useState({}), // which field is wrong, and why
     mend = mending(no, setNo),
     [busy, setBusy] = useState(''),
-    [sure, setSure] = useState(''),
+    [right, setRight] = useState(''), // an address that is not in the CV, after the visitor said that it is right
     cv = useCv(WHY, filled?.cv),
     wanted = screen.wanted && all.find(c => c.slug === screen.wanted);
   // what was wrong was said in the other language
@@ -119,13 +120,19 @@ export function Gate({ onForgot }) {
     if (page && !PAGE.test(page)) return refused('folio', WHY['bad-page']);
     if (password.length < 6) return refused('password', WHY['bad-password']);
     if (fresh && !same) return refused('same', T('أكّد الأول إن ده الإيميل المكتوب في الـCV'));
-    // An address that is not in the CV is asked about once. Pressing again means it is right.
-    if (fresh && sure !== who) {
+    // An address that is not in the CV is asked about once.
+    if (fresh && right !== who) {
       setBusy(T('بنراجع الـCV…'));
       const lines = await linesOfPdf(cv.cv.uri);
       if (lines && holds(lines, who) === false) {
-        setSure(who);
-        return refused('email', T('الإيميل ده مش مكتوب في الـCV اللي رفعته. راجعه، ولو متأكد اضغط تاني.'));
+        const yes = await sure({
+          title: T('الإيميل ده صح؟'),
+          words: T('{0} مش مكتوب في الـCV اللي رفعته.', `\u2068${who}\u2069`),
+          yes: T('صح، كمّل'),
+          no: T('هراجعه'),
+        });
+        if (!yes) return setBusy('');
+        setRight(who);
       }
     }
     setBusy(fresh ? T('بنرفع الـCV…') : T('لحظة…'));
@@ -240,10 +247,7 @@ export function Gate({ onForgot }) {
         testID="enter"
         kind="main"
         busy={!!busy}
-        label={
-          busy ||
-          (fresh ? (sure && sure === email.trim() ? T('الإيميل صح، اعمل الحساب') : T('اعمل الحساب')) : T('ادخل'))
-        }
+        label={busy || (fresh ? T('اعمل الحساب') : T('ادخل'))}
         onPress={go}
       />
       {!fresh && <Button kind="plain" label={T('نسيت كلمة السر؟')} onPress={() => onForgot(email.trim())} />}

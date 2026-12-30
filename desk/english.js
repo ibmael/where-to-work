@@ -10,8 +10,18 @@ export const EN = {
   'الصفحة ما حمّلتش.': 'The page did not load.',
   // a letter to an address that had one
   'بعتّ لنفس الإيميل ده قبل كده: {0}.': 'You already wrote to this address: {0}.',
-  'بعتّ لنفس الإيميل ده قبل كده: {0}. ما اتبعتش حاجة دلوقتي. لو متأكد، دوس تاني.':
-    'You already wrote to this address: {0}. Nothing was sent now. If you are sure, press again.',
+  'لأ، ارجع': 'No, go back',
+  'الإيميل ده صح؟': 'Is this email right?',
+  '{0} مش مكتوب في الـCV اللي رفعته.': '{0} is not on the CV you uploaded.',
+  'صح، كمّل': 'Yes, go on',
+  هراجعه: 'Let me check',
+  'تمسح حسابك؟': 'Delete your account?',
+  'الـCV وكل تقديماتك هيتمسحوا، ومش هيرجعوا.': 'Your CV and all your applications are deleted for good.',
+  'تمسح التقديم ده؟': 'Delete this application?',
+  'تقديمك على {0} هيتشال من الداشبورد، ومش هيرجع.':
+    'Your application to {0} leaves the dashboard, and it cannot be brought back.',
+  'تبعت لهم تاني؟': 'Write to them again?',
+  'لأ، ما تبعتش': 'No, do not send',
   'بنراجع إنك ما بعتّش لهم قبل كده…': 'Checking that you have not written to them before…',
   'ما قدرناش نراجع إنت بعتّ لهم قبل كده ولا لأ، فما اتبعتش حاجة. جرّب تاني.':
     'We could not check whether you wrote to them before, so nothing was sent. Try again.',
@@ -132,9 +142,6 @@ export const EN = {
   'كلمة السر أقصر من 6': 'The password is shorter than 6',
   'أي 6 حروف أو أرقام تفتكرهم': 'Any 6 letters or numbers you will remember',
   'بنراجع الـCV…': 'Checking your CV…',
-  'الإيميل صح، اعمل الحساب': 'The email is right, create it',
-  'الإيميل ده مش مكتوب في الـCV اللي رفعته. راجعه، ولو متأكد اضغط تاني.':
-    'This email is not on the CV you uploaded. Check it, or press again if you are sure.',
   'بنكتب رسالتك من الـCV…': 'Writing your letter from your CV…',
   'مكتوبة من كلام الـCV بتاعك. راجعها وعدّلها قبل ما تبعت.':
     'Written from the words of your CV. Read it and change it before you send.',
@@ -198,7 +205,6 @@ export const EN = {
   'بتقدّم بالإيميل ده': 'You apply with',
   اخرج: 'Sign out',
   'امسح حسابي': 'Delete my account',
-  'اضغط تاني لمسح الحساب وكل اللي فيه': 'Press again to delete the account and everything in it',
   'الحسابات مش بترد': 'Accounts are not answering',
   'الخريطة شغّالة عادي. الداشبورد محتاجة اتصال، جرّب كمان شوية.':
     'The map still works. The dashboard needs a connection, so try again shortly.',

@@ -58,7 +58,6 @@ export const MORE = {
   'افتح تقديماتي': 'Open my applications',
   'آخر 14 يوم': 'The last 14 days',
   'إيه اللي حصل؟': 'What happened?',
-  'اضغط تاني للمسح': 'Press again to delete',
   'ما اتسجّلتش. اتأكد من النت وجرّب تاني.': 'It was not saved. Check your connection and try again.',
   'هنا هتتابع تقديماتك': 'Follow your applications here',
   'مين مستني رد، ومين رد عليك، وإمتى تكلّمهم تاني. محتاج حساب عشان نحفظها لك.':
@@ -88,7 +87,6 @@ export const MORE = {
     'Nothing saved yet. Open a company and press the bookmark beside its name.',
   حسابي: 'Account',
   'وبالـCV ده. اضغط عشان تغيّره': 'And with this CV. Press to change it',
-  'الـCV وكل تقديماتك هيتمسحوا، ومش هيرجعوا.': 'Your CV and all your applications are deleted for good.',
   '{0} محتاجينك': '{0} need you',
   'خبّي كلمة السر': 'Hide the password',
   'بعتّ تذكير {0}؟': 'Did you send the reminder to {0}?',

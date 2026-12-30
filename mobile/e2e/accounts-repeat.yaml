@@ -1,4 +1,4 @@
-# A company whose address already had a letter: the app says so, and the first press opens nothing.
+# A company whose address already had a letter: the app asks in the middle of the screen, and no opens nothing.
 appId: com.ibmael.wheretowork
 ---
 - tapOn: { id: 'tab-map' }
@@ -14,7 +14,13 @@ appId: com.ibmael.wheretowork
 - takeScreenshot: 28-wrote-before
 - tapOn: { id: 'send' }
 - extendedWaitUntil:
-    visible: '.*Nothing was sent now.*'
+    visible: { id: 'sure-no' }
     timeout: 20000
 - waitForAnimationToEnd: { timeout: 3000 }
-- takeScreenshot: 29-press-again
+- assertVisible: '.*already wrote.*|.*بعتّ لنفس.*'
+- takeScreenshot: 29-asked-first
+- tapOn: { id: 'sure-no' }
+- extendedWaitUntil:
+    notVisible: { id: 'sure-yes' }
+    timeout: 10000
+- assertVisible: { id: 'send' }

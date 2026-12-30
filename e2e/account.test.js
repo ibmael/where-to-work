@@ -106,3 +106,45 @@ test('puts the portfolio in the letters, and changes or removes it later', async
   await write();
   await expect(words).not.toHaveValue(/my work here/);
 });
+
+test('asks about an email that is not on the CV, and goes on only after a yes', async ({ site }) => {
+  test.skip(!!process.env.NO_CODES, 'the step after it is the code');
+  const question = site.page.locator('dialog.sure'),
+    form = site.panel.locator('form.gate');
+  await site.open();
+  await site.join({ lines: ['Tester One', 'someone.else@gmail.com', 'Skills', 'Angular'] });
+  await expect(question).toContainText(site.email);
+  await question.locator('.no').click();
+  await expect(question).toHaveCount(0);
+  await expect(form.locator('[name=email]')).toBeFocused();
+  await form.locator('.go').click();
+  await question.locator('.yes').click();
+  await expect(form.locator('.code')).toBeVisible();
+});
+
+test('deletes an application or the account only after a yes in the middle of the screen', async ({ site }) => {
+  const question = site.page.locator('dialog.sure');
+  await site.open();
+  await site.signUp();
+  await site.back();
+  await site.company(WITH);
+  await site.panel.locator('[data-tab=cv]').click();
+  await site.panel.locator('.words [data-write=send]').click();
+  await site.panel.locator('.mark [data-mark=show]').click();
+  await site.panel.locator('[data-drop]').click();
+  await expect(question).toContainText(WITH.name.en);
+  await expect(question.locator('.no')).toBeFocused();
+  await site.page.mouse.click(5, 5);
+  await expect(question).toHaveCount(0);
+  await expect(site.panel.locator('.tls .open')).toBeVisible();
+  await site.panel.locator('[data-drop]').click();
+  await question.locator('.yes').click();
+  await expect(site.panel.locator('.tls .open')).toHaveCount(0);
+  await site.panel.locator('[data-me=erase]').click();
+  await expect(question).toContainText('for good');
+  await site.page.keyboard.press('Escape');
+  await expect(site.panel.locator('.who')).toContainText(site.email);
+  await site.panel.locator('[data-me=erase]').click();
+  await question.locator('.yes').click();
+  await expect(site.panel.locator('form.gate')).toBeVisible();
+});

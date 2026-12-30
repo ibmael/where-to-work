@@ -19,6 +19,7 @@ import { Board } from './src/board';
 import { Cheer } from './src/cheer';
 import { CityMap, Safe } from './src/city-map';
 import { Company } from './src/company';
+import { Confirm } from './src/confirm';
 import { List, Search } from './src/list';
 import { Me } from './src/me';
 import { readStill, Rise } from './src/motion';
@@ -179,6 +180,7 @@ function Screen() {
       {over && <View pointerEvents="none" style={[styles.clock, { height: room.top }]} />}
       <Tabs bottom={room.bottom} hidden={!over && kind !== 'list'} />
       <Reader />
+      <Confirm />
       {opening && <Opening size={{ width, height }} ready={mapReady} full={first} onDrawn={drawn} onDone={ended} />}
     </View>
   );

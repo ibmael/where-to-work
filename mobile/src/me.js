@@ -4,10 +4,10 @@ import { AppState, BackHandler, Linking, StyleSheet, View } from 'react-native';
 import app from '../app.json';
 import { account, erase, leave, refresh, useAccount } from './account';
 import { letRing, rings } from './bell';
+import { sure } from './confirm';
 import { Forgot, Gate, NewCv, NewPassword, Portfolio, Prove } from './gate';
 import { Rise } from './motion';
 import { SITE } from './site';
-import { refuse } from './touch';
 import { swapLanguage, useTrip } from './trip';
 import { Button, C, Icon, Press, Say, Switch } from './ui';
 
@@ -32,7 +32,6 @@ export function Me() {
     { email, known, cv, portfolio, proving } = useAccount(),
     [step, setStep] = useState(''),
     [forgot, setForgot] = useState(''),
-    [sure, setSure] = useState(false),
     [busy, setBusy] = useState(''),
     [failed, setFailed] = useState(false),
     [loud, setLoud] = useState(true);
@@ -49,10 +48,7 @@ export function Me() {
     return () => back.remove();
   }, [step]);
   // someone else's half-finished step does not wait for the next person
-  useEffect(() => {
-    setStep('');
-    setSure(false);
-  }, [email]);
+  useEffect(() => setStep(''), [email]);
   const ask = mail => {
     setForgot(mail);
     setStep('forgot');
@@ -149,11 +145,16 @@ export function Me() {
           testID="erase"
           icon="Trash2"
           color={C.bad}
-          name={sure ? T('اضغط تاني لمسح الحساب وكل اللي فيه') : T('امسح حسابي')}
-          words={sure ? T('الـCV وكل تقديماتك هيتمسحوا، ومش هيرجعوا.') : ''}
+          name={T('امسح حسابي')}
           disabled={!!busy}
           onPress={async () => {
-            if (!sure) return (refuse(), setSure(true));
+            const yes = await sure({
+              title: T('تمسح حسابك؟'),
+              words: T('الـCV وكل تقديماتك هيتمسحوا، ومش هيرجعوا.'),
+              yes: T('امسح حسابي'),
+              bad: true,
+            });
+            if (!yes) return;
             setBusy('erase');
             const ok = await erase();
             setBusy('');

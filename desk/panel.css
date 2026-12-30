@@ -2627,3 +2627,73 @@
 #m .who > div:nth-child(3) {
   min-width: 0;
 }
+/* one question before something that cannot be taken back */
+#m .sure {
+  width: min(23rem, calc(100vw - 2.5rem));
+  margin: auto;
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 1.2rem;
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, 0.45);
+  animation: asked 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+#m .sure::backdrop {
+  background: rgba(8, 10, 11, 0.66);
+  animation: dimmed 0.2s;
+}
+#m .sure h2 {
+  font: 700 1.2rem/1.6 Alexandria;
+}
+#m .sure p {
+  margin: 0.4rem 0 1.4rem;
+  color: var(--soft);
+  font-size: 0.95rem;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+#m .sure > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+#m .sure button {
+  min-height: 3rem;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  font-weight: 700;
+}
+#m .sure button:hover {
+  border-color: var(--hot);
+}
+#m .sure .yes {
+  border-color: transparent;
+  background: var(--act);
+  color: var(--on);
+}
+#m .sure .yes.bad {
+  background: #c93a2b;
+  color: #fff;
+}
+#m .sure .yes:hover {
+  filter: brightness(1.08);
+}
+@keyframes asked {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+}
+@keyframes dimmed {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #m .sure,
+  #m .sure::backdrop {
+    animation: none;
+  }
+}

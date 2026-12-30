@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Linking, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { recordIn } from '../../desk/application-record.js';
 import { account, applied, record, refresh, useAccount } from './account';
+import { sure } from './confirm';
 import { doorsOf } from './doors';
 import { askToRing } from './bell';
 import { before, draftOf, keepDraft, notSent, openMail, prepare, sent, waitingFor } from './letters';
@@ -122,8 +123,6 @@ function Letter({ company, ready, again }) {
     [busy, setBusy] = useState(false),
     { facts, to, file } = ready,
     [sentOn, setSentOn] = useState(ready.sentOn),
-    [told, setTold] = useState(false), // that a letter went there before: the next press means it
-    [held, setHeld] = useState(false),
     { today } = useAccount(),
     edit = change => {
       const next = { ...draft, ...change };
@@ -136,27 +135,26 @@ function Letter({ company, ready, again }) {
       'no-mail': T('مفيش تطبيق إيميل على الموبايل. نزّل Gmail وادخل بإيميلك، وارجع ابعتها.'),
       mail: T('تطبيق الإيميل ما اتفتحش. جرّب تاني.'),
       check: T('ما قدرناش نراجع إنت بعتّ لهم قبل كده ولا لأ، فما اتبعتش حاجة. جرّب تاني.'),
-      before: T(
-        'بعتّ لنفس الإيميل ده قبل كده: {0}. ما اتبعتش حاجة دلوقتي. لو متأكد، دوس تاني.',
-        sentOn && recordIn(T).ago(sentOn, today),
-      ),
     },
     send = async () => {
       if (!draft.subject.trim() || !draft.body.trim()) return (refuse(), setWhy('empty'));
       setBusy(true);
       setWhy('');
       const day = await before(company);
-      if (day === null || (day && !told)) {
+      if (day === null) {
         setBusy(false);
         refuse();
-        if (day) {
-          setSentOn(day);
-          setTold(true);
-          // the second half of a double press is not an answer
-          setHeld(true);
-          setTimeout(() => setHeld(false), 1200);
-        }
-        return setWhy(day ? 'before' : 'check');
+        return setWhy('check');
+      }
+      if (day) {
+        setSentOn(day);
+        const yes = await sure({
+          title: T('تبعت لهم تاني؟'),
+          words: T('بعتّ لنفس الإيميل ده قبل كده: {0}.', recordIn(T).ago(day, today)),
+          yes: T('ابعت تاني'),
+          no: T('لأ، ما تبعتش'),
+        });
+        if (!yes) return setBusy(false);
       }
       const no = await openMail(company, { to, file, subject: draft.subject.trim(), body: draft.body.trim() });
       setBusy(false);
@@ -211,17 +209,16 @@ function Letter({ company, ready, again }) {
           <Say size={13.5} color={C.soft}>
             {T('هتوصل لـ {0}', `\u2068${to}\u2069`)}
           </Say>
-          {!!sentOn && why !== 'before' && (
+          {!!sentOn && (
             <Say size={13.5} face="bold" testID="wrote-before">
               {T('بعتّ لنفس الإيميل ده قبل كده: {0}.', recordIn(T).ago(sentOn, today))}
             </Say>
           )}
           <Button
             testID="send"
-            disabled={held}
             kind="main"
             icon="Send"
-            label={told ? T('ابعت تاني') : T('افتحها في إيميلي وابعتها')}
+            label={T('افتحها في إيميلي وابعتها')}
             busy={busy}
             onPress={send}
           />

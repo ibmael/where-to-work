@@ -10,6 +10,15 @@ import { all, by, domain, hasSite } from '../companies.js';
 import { API, mails } from '../contacts.js';
 import { $ } from '../dom.js';
 import { sound } from '../sound.js';
+import { sure } from '../confirm.js';
+
+export const sureToDrop = name =>
+  sure({
+    title: T('تمسح التقديم ده؟'),
+    words: T('تقديمك على {0} هيتشال من الداشبورد، ومش هيرجع.', `\u2068${name}\u2069`),
+    yes: T('امسح'),
+    bad: true,
+  });
 
 export async function tracker() {
   const play = sound.play;
@@ -74,7 +83,6 @@ export async function tracker() {
     toMap = () => {},
     entered = () => {},
     reason = () => '',
-    sure = false,
     cvNote = '';
   const enter = gate({ entered: () => entered(), reason: () => reason() });
   const hit = t => !q || t.toLowerCase().includes(q.toLowerCase());
@@ -101,7 +109,6 @@ export async function tracker() {
   /** With `again` the page was only read again, so a form that is being filled in stays as it is. */
   const draw = (node, again) => {
     el = node;
-    sure = false;
     const out = !OWNER && (enter.busy || (!data && mine.account.email === null)),
       noCv = !OWNER && !!data && !mine.account.cv;
     el.closest('#m').classList.toggle('out', out || noCv);
@@ -165,13 +172,17 @@ export async function tracker() {
     }
     if (b.dataset.me) {
       const what = b.dataset.me;
-      if (what === 'erase' && !sure) {
-        sure = true;
-        b.textContent = T('اضغط تاني لمسح الحساب وكل اللي فيه');
+      if (
+        what === 'erase' &&
+        !(await sure({
+          title: T('تمسح حسابك؟'),
+          words: T('الـCV وكل تقديماتك هيتمسحوا، ومش هيرجعوا.'),
+          yes: T('امسح حسابي'),
+          bad: true,
+        }))
+      )
         return;
-      }
       b.disabled = true;
-      sure = false;
       if (what !== 'retry' && !(await (what === 'leave' ? mine.leave() : mine.erase()))) {
         b.disabled = false;
         b.textContent = T('ما نفعش. جرّب تاني');
@@ -186,6 +197,7 @@ export async function tracker() {
     }
     if (!data || b.closest('form') || (!mine.account.cv && !OWNER)) return;
     if (b.dataset.drop) {
+      if (!(await sureToDrop(data.applications.find(a => a.id === b.dataset.drop)?.company ?? ''))) return;
       b.disabled = true;
       const gone = await mine.drop(b.dataset.drop);
       play(gone ? 'unsave' : 'no');

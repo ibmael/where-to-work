@@ -7,6 +7,7 @@ import { notGoogle, reasonsIn } from './account-words.js';
 import { direct, leaveToProve, proved } from './send.js';
 import { $, esc, i } from './dom.js';
 import { sound } from './sound.js';
+import { sure } from './confirm.js';
 
 const { play } = sound;
 
@@ -23,7 +24,8 @@ export const gate = ({ entered, reason }) => {
   let fresh = true,
     email = '',
     cv = null,
-    sure = '',
+    /** The address that is not in the CV, after the visitor said that it is right. */
+    right = '',
     /** The visitor's own page: null while they have not said whether they have one. */
     folio = null;
   /** '' is signing up or in; otherwise 'forgot', 'new' after Google confirmed the address; 'change' and 'folio' are for someone who is signed in. */
@@ -421,16 +423,23 @@ export const gate = ({ entered, reason }) => {
       const go = $('.go', form);
       say('');
       go.disabled = true;
-      // An address that is not in the CV is asked about once; pressing again means it is right.
-      if (fresh && sure !== email) {
+      // An address that is not in the CV is asked about once.
+      if (fresh && right !== email) {
         go.textContent = T('بنراجع الـCV…');
         const lines = await linesOf(cv).catch(() => null);
         if (lines && holds(lines, email) === false) {
-          sure = email;
-          go.disabled = false;
-          go.textContent = T('الإيميل صح، اعمل الحساب');
-          play('no');
-          return say(T('الإيميل ده مش مكتوب في الـCV اللي رفعته. راجعه، ولو متأكد اضغط تاني.'), form.email);
+          const yes = await sure({
+            title: T('الإيميل ده صح؟'),
+            words: T('{0} مش مكتوب في الـCV اللي رفعته.', `\u2068${email}\u2069`),
+            yes: T('صح، كمّل'),
+            no: T('هراجعه'),
+          });
+          if (!yes) {
+            go.disabled = false;
+            go.textContent = T('اعمل الحساب');
+            return form.email.focus();
+          }
+          right = email;
         }
       }
       go.textContent = fresh ? T('بنرفع الـCV…') : T('لحظة…');
