@@ -49,10 +49,13 @@ export function readCompanies(data, lang) {
   });
   return { all, sectors: data.categories.filter(c => !c.parentSlug && c.companyCount) };
 }
-/** The companies that hold every word, inside one field when there is one. */
+/** The companies that hold every word, inside one field when there is one. A name that starts with the words comes first. */
 export const find = (all, q, sector) => {
-  const w = norm(q).split(' ').filter(Boolean);
-  return all.filter(c => (!sector || c.sector === sector) && w.every(x => c.text.includes(x)));
+  const w = norm(q).split(' ').filter(Boolean),
+    list = all.filter(c => (!sector || c.sector === sector) && w.every(x => c.text.includes(x)));
+  if (!w.length) return list;
+  const later = c => [c.ar, c.en].every(n => !norm(n).startsWith(w.join(' ')));
+  return list.sort((a, b) => later(a) - later(b));
 };
 export const hasSite = c => /^https?:/.test(c.web ?? '');
 export const domain = c =>

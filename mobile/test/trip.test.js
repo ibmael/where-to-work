@@ -221,6 +221,8 @@ test('finds companies in both languages', () => {
     ['emdha'],
   );
   assert.ok(find(all, 'العليا').length > 50);
+  // the same letters are inside the name of a district
+  assert.equal(find(all, 'زد')[0].slug, 'zid');
 });
 
 test('marks an Arabic sentence that starts with an English word, and no other', () => {
